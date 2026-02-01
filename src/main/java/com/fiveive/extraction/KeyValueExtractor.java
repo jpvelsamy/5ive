@@ -34,6 +34,24 @@ public interface KeyValueExtractor {
     );
 
     /**
+     * Extract key-value pairs from a PDF document.
+     * This method supports vision-based extraction by providing the PDF path.
+     *
+     * @param pdfPath Path to the PDF document
+     * @param pages List of page contents
+     * @param tableCountByPage Map of page number to table count
+     * @return List of extracted key-value pairs per page
+     */
+    default List<ExtractedKeyValuePairs> extractFromPdf(
+        String pdfPath,
+        List<PageContent> pages,
+        Map<Integer, Integer> tableCountByPage
+    ) {
+        // Default implementation delegates to text-based extraction
+        return extractFromAllPages(pages, tableCountByPage);
+    }
+
+    /**
      * Identify document-level (global) metadata from all extracted pairs.
      *
      * @param allPairs All extracted key-value pairs

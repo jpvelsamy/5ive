@@ -153,13 +153,14 @@ public class DocumentProcessorAgentV2 {
     /**
      * Action 3: Extract key-value pairs using LLM.
      * Delegates to KeyValueExtractor component.
+     * Uses vision-based extraction when VLM service is available.
      */
     @Action
     public ExtractedKeyValuesResult extractKeyValues(
             LoadedDocument document,
             ExtractedTablesResult tablesResult) {
 
-        log.info("Action: Extracting key-value pairs");
+        log.info("Action: Extracting key-value pairs using VLM");
 
         // Calculate table count by page for context
         Map<Integer, Integer> tableCountByPage = new HashMap<>();
@@ -167,8 +168,9 @@ public class DocumentProcessorAgentV2 {
             tableCountByPage.put(entry.getKey(), entry.getValue().size());
         }
 
-        // Extract key-value pairs from all pages
-        List<ExtractedKeyValuePairs> pairsByPage = keyValueExtractor.extractFromAllPages(
+        // Extract key-value pairs using vision-based extraction (with PDF path)
+        List<ExtractedKeyValuePairs> pairsByPage = keyValueExtractor.extractFromPdf(
+            document.pdfPath(),
             document.pages(),
             tableCountByPage
         );

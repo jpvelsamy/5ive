@@ -27,7 +27,7 @@ This document details how key-value pairs are extracted from PDF documents using
 
 1. ~~**Schema Mismatch**: Claude returns `paragraphSummaries` as objects `{section, summary}` but `ExtractedKeyValuePairs` expects `List<String>`.~~ **FIXED** - Added `ParagraphSummary` record.
 
-2. **Pipeline Integration**: `VlmKeyValueExtractor` is not yet integrated into `DocumentProcessorAgentV2`.
+2. ~~**Pipeline Integration**: `VlmKeyValueExtractor` is not yet integrated into `DocumentProcessorAgentV2`.~~ **FIXED** - Added `extractFromPdf()` to interface, wired into pipeline.
 
 ---
 
@@ -454,12 +454,11 @@ See the legacy implementation in:
    - Added `ParagraphSummary` record with `section` and `summary` fields
    - **File:** `src/main/java/com/fiveive/domain/ExtractedKeyValuePairs.java`
 
-2. **Integrate VLM into Document Processing Pipeline**
-   - Wire `VlmKeyValueExtractor` into `DocumentProcessorAgentV2`
-   - Replace or augment `ClaudeKeyValueExtractor` usage
-   - **Files:**
-     - `src/main/java/com/fiveive/agent/v2/DocumentProcessorAgentV2.java`
-     - `src/main/java/com/fiveive/extraction/impl/VlmKeyValueExtractor.java`
+2. ~~**Integrate VLM into Document Processing Pipeline**~~ **DONE**
+   - Added `extractFromPdf()` default method to `KeyValueExtractor` interface
+   - `VlmKeyValueExtractor` overrides with vision-based extraction
+   - `DocumentProcessorAgentV2` now calls `extractFromPdf()` with PDF path
+   - Integration test verified: 10/10 pages extracted successfully
 
 ## Medium Priority
 
@@ -494,3 +493,5 @@ See the legacy implementation in:
 | 2026-02-01 | Verified API connectivity and extraction (tests passing) |
 | 2026-02-01 | Documented schema mismatch issue with `paragraphSummaries` |
 | 2026-02-01 | Fixed schema: Added `ParagraphSummary` record to `ExtractedKeyValuePairs` |
+| 2026-02-01 | Integrated VLM into pipeline: Added `extractFromPdf()` to interface |
+| 2026-02-01 | Integration test verified: 10/10 pages, 18K input + 9K output tokens |

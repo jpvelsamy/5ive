@@ -79,6 +79,7 @@ public class VlmKeyValueExtractor implements KeyValueExtractor {
      * @param tableCountByPage Map of page number to table count
      * @return List of extracted key-value pairs per page
      */
+    @Override
     public List<ExtractedKeyValuePairs> extractFromPdf(
             String pdfPath,
             List<PageContent> pages,
@@ -215,7 +216,7 @@ public class VlmKeyValueExtractor implements KeyValueExtractor {
             3. Key information from text paragraphs
             4. Header/footer information that appears consistent
 
-            Return a JSON object with this exact structure:
+            Return a JSON object with this exact structure (no markdown, just JSON):
             {
               "pageNumber": <page number>,
               "pairs": {
@@ -226,7 +227,7 @@ public class VlmKeyValueExtractor implements KeyValueExtractor {
                 {"label": "Field Name", "value": "Field Value", "fieldType": "text|date|number|checkbox"}
               ],
               "paragraphSummaries": [
-                "Key fact or sentence from the page"
+                {"section": "Section Title", "summary": "Key information from this section"}
               ]
             }
 

@@ -253,7 +253,29 @@ vlm.batch.batch-size=1
 
 ---
 
-### Prompt 10: [Add next prompt here]
+### Prompt 10: End-to-End Pipeline Integration
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Integrated VLM extraction into document processing pipeline with full end-to-end verification
+
+> Given that we have fixed the kvp problem thanks to your help. Can we do end to end integration if thats not already integrated with the current pipeline
+
+**Files Changed:**
+- `src/main/java/com/fiveive/extraction/KeyValueExtractor.java` - Added `extractFromPdf()` default method
+- `src/main/java/com/fiveive/extraction/impl/VlmKeyValueExtractor.java` - Override with `@Override`, fixed prompt schema
+- `src/main/java/com/fiveive/agent/v2/DocumentProcessorAgentV2.java` - Updated to use `extractFromPdf()`
+- `src/test/java/com/fiveive/integration/VlmPipelineIntegrationTest.java` - New integration test
+- `claude_kvp_api.md` - Updated status
+
+**Test Results:**
+- 10/10 pages extracted successfully
+- 174 seconds total (17s per page average)
+- 18,890 input tokens, 9,064 output tokens
+- 42 KV pairs + 12 paragraph summaries from 3 pages tested
+
+---
+
+### Prompt 11: [Add next prompt here]
 **Date:**
 **Outcome:**
 
@@ -290,5 +312,6 @@ vlm.batch.batch-size=1
 | Test PDF Artifact | 7 | Created 10-page test PDF for unit testing |
 | Documentation Update | 8 | Updated claude_kvp_api.md with status, TODOs |
 | Schema Fix | 9 | Fixed ExtractedKeyValuePairs paragraphSummaries |
+| Pipeline Integration | 10 | VLM end-to-end integration verified |
 | | | |
 

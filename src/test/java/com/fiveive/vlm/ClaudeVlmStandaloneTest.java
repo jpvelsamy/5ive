@@ -177,6 +177,11 @@ class ClaudeVlmStandaloneTest {
             }
             log.info("    Form fields: {}", kvp.formFields() != null ? kvp.formFields().size() : 0);
             log.info("    Summaries: {}", kvp.paragraphSummaries() != null ? kvp.paragraphSummaries().size() : 0);
+            if (kvp.paragraphSummaries() != null && !kvp.paragraphSummaries().isEmpty()) {
+                kvp.paragraphSummaries().forEach(ps ->
+                    log.info("      [{}] {}", ps.section(),
+                        ps.summary().length() > 80 ? ps.summary().substring(0, 80) + "..." : ps.summary()));
+            }
         } else {
             log.warn("  Raw response: {}", response.rawResponse());
             log.warn("  Error: {}", response.errorMessage());

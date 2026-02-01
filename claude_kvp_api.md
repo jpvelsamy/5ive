@@ -19,13 +19,13 @@ This document details how key-value pairs are extracted from PDF documents using
 | `PdfToImageConverter` | **Working** | PDFBox-based, 150 DPI |
 | `VlmExtractionRequest/Response` | **Working** | Builder pattern, validated |
 | `VlmConfiguration` | **Working** | Spring Boot properties binding |
-| `ExtractedKeyValuePairs` | **Needs Update** | Schema mismatch with Claude response |
+| `ExtractedKeyValuePairs` | **Fixed** | Added `ParagraphSummary` record |
 | `VlmKeyValueExtractor` | **Not Integrated** | Exists but not wired into pipeline |
 | Batch Processing | **Implemented** | Sequential only (batch-size=1) |
 
 ### Known Issues
 
-1. **Schema Mismatch**: Claude returns `paragraphSummaries` as objects `{section, summary}` but `ExtractedKeyValuePairs` expects `List<String>`. Raw JSON extraction works; deserialization fails.
+1. ~~**Schema Mismatch**: Claude returns `paragraphSummaries` as objects `{section, summary}` but `ExtractedKeyValuePairs` expects `List<String>`.~~ **FIXED** - Added `ParagraphSummary` record.
 
 2. **Pipeline Integration**: `VlmKeyValueExtractor` is not yet integrated into `DocumentProcessorAgentV2`.
 
@@ -450,9 +450,8 @@ See the legacy implementation in:
 
 ## High Priority
 
-1. **Fix `ExtractedKeyValuePairs` Schema**
-   - Current: `paragraphSummaries` is `List<String>`
-   - Required: `List<ParagraphSummary>` where `ParagraphSummary` has `section` and `summary` fields
+1. ~~**Fix `ExtractedKeyValuePairs` Schema**~~ **DONE**
+   - Added `ParagraphSummary` record with `section` and `summary` fields
    - **File:** `src/main/java/com/fiveive/domain/ExtractedKeyValuePairs.java`
 
 2. **Integrate VLM into Document Processing Pipeline**
@@ -494,3 +493,4 @@ See the legacy implementation in:
 | 2026-02-01 | Fixed model ID: `claude-sonnet-4-5-20250929` |
 | 2026-02-01 | Verified API connectivity and extraction (tests passing) |
 | 2026-02-01 | Documented schema mismatch issue with `paragraphSummaries` |
+| 2026-02-01 | Fixed schema: Added `ParagraphSummary` record to `ExtractedKeyValuePairs` |

@@ -14,11 +14,16 @@ public record ExtractedKeyValuePairs(
     int pageNumber,
     Map<String, String> pairs,
     List<FormField> formFields,
-    List<String> paragraphSummaries
+    List<ParagraphSummary> paragraphSummaries
 ) {
     public record FormField(
         String label,
         String value,
         String fieldType  // text, date, number, checkbox, etc.
+    ) {}
+
+    public record ParagraphSummary(
+        String section,
+        String summary
     ) {}
 }

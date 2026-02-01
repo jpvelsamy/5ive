@@ -235,7 +235,25 @@ vlm.batch.batch-size=1
 
 ---
 
-### Prompt 9: [Add next prompt here]
+### Prompt 9: Fix ExtractedKeyValuePairs Schema
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Fixed schema mismatch - paragraphSummaries now correctly deserializes from Claude's response
+
+> fix the ExtractedKeyValuePairs schema mismatch
+
+**Files Changed:**
+- `src/main/java/com/fiveive/domain/ExtractedKeyValuePairs.java` - Added `ParagraphSummary` record
+- `src/test/java/com/fiveive/vlm/ClaudeVlmStandaloneTest.java` - Enhanced logging for summaries
+- `claude_kvp_api.md` - Updated status, marked issue as fixed
+
+**Test Result:**
+- KVP extraction now returns `Success: true`
+- 4 pairs + 4 paragraph summaries correctly deserialized
+
+---
+
+### Prompt 10: [Add next prompt here]
 **Date:**
 **Outcome:**
 
@@ -271,5 +289,6 @@ vlm.batch.batch-size=1
 | Documentation & Tests | 6 | Updated docs, fixed model ID, verified VLM extraction |
 | Test PDF Artifact | 7 | Created 10-page test PDF for unit testing |
 | Documentation Update | 8 | Updated claude_kvp_api.md with status, TODOs |
+| Schema Fix | 9 | Fixed ExtractedKeyValuePairs paragraphSummaries |
 | | | |
 

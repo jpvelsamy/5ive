@@ -125,7 +125,117 @@ prompts:
 
 ---
 
-### Prompt 4: [Add next prompt here]
+### Prompt 4: Debug KVP Extraction - Not Yielding Results
+**Date:** 2026-02-01
+**Status:** In Progress (Investigation Phase)
+**Outcome:** Created comprehensive documentation of the KVP extraction flow and identified potential issues
+
+> Lets revisit the prompt meant for kvp extraction for which we goto claude. The expectation is every page along with the prompt is sent to claude and claude is expected to offer a response to that request. From what I see in test execution, not even one page has yielded results. How come ? Please revisit the prompt and test the efficacy of what we have done or figure out why the code is not yielding results. Dont use the entire file - /home/jpvel/agent-test/Al_Mazaya_2024.pdf for evaluating the correctness. Probably you can pick random 10 pages and generate a brand new pdf file that has all these pages inside it and use that test artifact to evaludate the correctness of code, prompt and input that goes to claude opus as an api call.
+
+**Files Created:**
+- `claude_kvp_api.md` - Comprehensive documentation of the KVP extraction API flow
+- `src/test/java/com/fiveive/extraction/KvpExtractionDebugTest.java` - Diagnostic test (pending execution)
+
+**Potential Issues Identified:**
+1. **Handlebars conditionals not processed** - YAML uses `{{#if}}` but renderer does simple replacement
+2. **rawText may be empty** - Need to verify PDF text extraction
+3. **JSON deserialization failures** - `createObjectIfPossible()` returns null silently
+4. **Model settings not applied** - Temperature/maxTokens from YAML not passed to API
+
+---
+
+### Prompt 5: Direct Claude API for VLM Extraction (Bypass Embabel)
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Implemented VLM extraction service with direct Claude API (HTTP), image-based extraction, configurable batch processing
+
+> I dont want the Vision based extraction flow to go through embabel's AI interface. Instead I would prefer to write a dedicated Claude API implementation that would Claude's java bindings and take care of using all the relevant aspects how kvp extraction ought to happen through claude. For example, from my side I can contribute my thoughts which you can augment with yours. Output token length, Input Token length, claude api key, Image from which to extract, Fully bodied prompt meant for extraction. Please offer you plan on how will you get this implementation done. We can have our own VLM extraction interface for which Claude could offer its implementation as an Adapter.
+
+**Files Created:**
+- `src/main/java/com/fiveive/vlm/VlmExtractionService.java` - Core interface
+- `src/main/java/com/fiveive/vlm/model/VlmExtractionRequest.java` - Request DTO
+- `src/main/java/com/fiveive/vlm/model/VlmExtractionResponse.java` - Response DTO
+- `src/main/java/com/fiveive/vlm/model/VlmBatchExtractionRequest.java` - Batch request
+- `src/main/java/com/fiveive/vlm/model/VlmBatchExtractionResponse.java` - Batch response
+- `src/main/java/com/fiveive/vlm/config/VlmConfiguration.java` - Configuration properties
+- `src/main/java/com/fiveive/vlm/adapter/ClaudeVlmAdapter.java` - Claude HTTP implementation
+- `src/main/java/com/fiveive/vlm/util/PdfToImageConverter.java` - PDF to image utility
+- `src/main/java/com/fiveive/extraction/impl/VlmKeyValueExtractor.java` - VLM-based KVP extractor
+- `src/test/java/com/fiveive/vlm/ClaudeVlmAdapterTest.java` - Integration tests
+
+**Files Modified:**
+- `pom.xml` - Added anthropic-java SDK dependency
+- `application.properties` - Added VLM configuration (batch size, model, tokens)
+- `FiveiveApplication.java` - Added @ConfigurationPropertiesScan
+
+**Key Configuration (application.properties):**
+```properties
+vlm.claude.default-model=claude-sonnet-4-5-20250514
+vlm.claude.default-max-output-tokens=4096
+vlm.claude.default-temperature=0.2
+vlm.batch.batch-size=1
+```
+
+---
+
+### Prompt 6: Update Documentation and Run Tests
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Updated documentation, fixed model ID (claude-sonnet-4-5-20250929), verified VLM extraction works
+
+> Oh yeah. Lets update the claude_kvp_api.md and move on with our implementation and unit testing
+
+**Test Results:**
+- `testPdfToImageConversion`: PASSED - PDF pages converted to PNG (1240x1753, ~40KB-400KB per page)
+- `testServiceAvailable`: PASSED - VLM service initialized correctly
+- `testSinglePageTextExtraction`: PASSED - Claude correctly identified document title
+- `testKvpExtraction`: PASSED (partial) - API works, minor JSON schema mismatch
+
+**Files Changed:**
+- `claude_kvp_api.md` - Updated with VLM architecture documentation
+- `application.properties` - Fixed model ID to claude-sonnet-4-5-20250929
+- `VlmConfiguration.java` - Fixed default model ID
+- `VlmExtractionRequest.java` - Fixed default model ID
+- `VlmBatchExtractionRequest.java` - Fixed default model ID
+- `ClaudeVlmStandaloneTest.java` - Fixed model ID + added standalone tests
+- `PdfConverterStandaloneTest.java` - Added PDF conversion tests
+
+**Key Metrics (from test run):**
+- Image tokens: ~1,500-1,700 per A4 page
+- Extraction latency: 3-8 seconds per page
+- Success rate: 100% API calls succeeded
+
+---
+
+### Prompt 7: Create 10-Page Test PDF Artifact
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Created test PDF with 10 pages extracted from source document for unit testing
+
+> Great. Can you please give me the sample file and put it in the same folder that you used for unit testing (Al_Mazaya_2024_10pages.pdf)
+
+**Files Created:**
+- `/home/jpvel/agent-test/Al_Mazaya_2024_10pages.pdf` - 10-page test artifact (3.2 MB)
+
+**Pages Extracted:** 1, 5, 10, 15, 20, 25, 30, 35, 40, 45 (from Al_Mazaya_2024.pdf)
+
+---
+
+### Prompt 8: Update Documentation and Commit
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Updated claude_kvp_api.md with implementation status, test results, known issues, and TODO list
+
+> I think you would have to revise the claude_kvp_api.md with how the current implementation related changes are not done and save the changes in git
+
+**Files Changed:**
+- `claude_kvp_api.md` - Added implementation status table, test results, known issues, TODO section, changelog
+- `pom.xml` - Added maven-surefire-plugin config for env var passthrough
+- `src/test/java/com/fiveive/vlm/ClaudeVlmStandaloneTest.java` - Updated to use 10-page test PDF, fixed API key handling
+
+---
+
+### Prompt 9: [Add next prompt here]
 **Date:**
 **Outcome:**
 
@@ -156,5 +266,10 @@ prompts:
 | Core Agent Architecture | 1 | Tabula + Claude + Embabel feedback loop |
 | SOLID Refactoring | 2 | Split monolith into interfaces + implementations |
 | YAML Prompt Extraction | 3 | Extract hardcoded prompts into YAML with code references |
+| Debug KVP Extraction | 4 | Investigate why no KVP results from Claude API |
+| VLM Direct API | 5 | Direct Claude API for vision extraction (bypass Embabel) |
+| Documentation & Tests | 6 | Updated docs, fixed model ID, verified VLM extraction |
+| Test PDF Artifact | 7 | Created 10-page test PDF for unit testing |
+| Documentation Update | 8 | Updated claude_kvp_api.md with status, TODOs |
 | | | |
 

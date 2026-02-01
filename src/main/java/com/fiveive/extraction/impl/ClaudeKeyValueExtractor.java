@@ -4,6 +4,7 @@ import com.embabel.agent.api.common.Ai;
 import com.fiveive.domain.ExtractedKeyValuePairs;
 import com.fiveive.domain.PageContent;
 import com.fiveive.extraction.KeyValueExtractor;
+import com.fiveive.prompt.service.PromptService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -14,6 +15,12 @@ import java.util.stream.Collectors;
 /**
  * Key-value extractor implementation using Claude LLM.
  * Implements KeyValueExtractor interface following Single Responsibility Principle.
+ *
+ * <p>Prompt configurations:
+ * <ul>
+ *   <li>extraction-prompts.yaml#extraction.keyvalue.page</li>
+ *   <li>extraction-prompts.yaml#extraction.global.metadata</li>
+ * </ul>
  */
 @Component
 public class ClaudeKeyValueExtractor implements KeyValueExtractor {
@@ -21,10 +28,15 @@ public class ClaudeKeyValueExtractor implements KeyValueExtractor {
     private static final Logger log = LoggerFactory.getLogger(ClaudeKeyValueExtractor.class);
     private static final int MAX_TEXT_LENGTH = 2000;
 
-    private final Ai ai;
+    private static final String PROMPT_PAGE_EXTRACTION = "extraction.keyvalue.page";
+    private static final String PROMPT_GLOBAL_METADATA = "extraction.global.metadata";
 
-    public ClaudeKeyValueExtractor(Ai ai) {
+    private final Ai ai;
+    private final PromptService promptService;
+
+    public ClaudeKeyValueExtractor(Ai ai, PromptService promptService) {
         this.ai = ai;
+        this.promptService = promptService;
     }
 
     @Override
@@ -105,6 +117,18 @@ public class ClaudeKeyValueExtractor implements KeyValueExtractor {
     private String buildExtractionPrompt(PageContent page, int tableCount) {
         String truncatedText = truncateText(page.rawText(), MAX_TEXT_LENGTH);
 
+        // Try to use prompt from configuration
+        if (promptService.hasPrompt(PROMPT_PAGE_EXTRACTION)) {
+            Map<String, Object> variables = new HashMap<>();
+            variables.put("pageNumber", page.pageNumber());
+            variables.put("pageContent", truncatedText);
+            variables.put("tableCount", tableCount);
+            variables.put("hasTableNote", tableCount > 0);
+            return promptService.getRenderedPrompt(PROMPT_PAGE_EXTRACTION, variables);
+        }
+
+        // Fallback to hardcoded prompt
+        log.warn("Prompt {} not found, using fallback", PROMPT_PAGE_EXTRACTION);
         StringBuilder prompt = new StringBuilder();
         prompt.append(String.format("""
             Extract key-value pairs, form fields, and important information from this PDF page content.
@@ -141,6 +165,16 @@ public class ClaudeKeyValueExtractor implements KeyValueExtractor {
     }
 
     private String buildGlobalMetadataPrompt(Map<String, String> allPairs) {
+        // Try to use prompt from configuration
+        if (promptService.hasPrompt(PROMPT_GLOBAL_METADATA)) {
+            Map<String, Object> variables = Map.of(
+                "allPairs", allPairs.toString()
+            );
+            return promptService.getRenderedPrompt(PROMPT_GLOBAL_METADATA, variables);
+        }
+
+        // Fallback to hardcoded prompt
+        log.warn("Prompt {} not found, using fallback", PROMPT_GLOBAL_METADATA);
         return String.format("""
             From these extracted key-value pairs, identify which are document-level metadata
             (e.g., document title, date, author, document number, company name, etc.)

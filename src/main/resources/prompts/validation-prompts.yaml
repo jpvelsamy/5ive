@@ -1,0 +1,121 @@
+useCase: validation
+description: Prompts for validating and refining extracted data in feedback loops
+schemaVersion: "1.0"
+
+prompts:
+  - id: validation.page.reextract
+    name: Page Re-extraction Request
+    description: Requests re-extraction of missed information from a page with minimal data
+    useCase: validation
+    version: "1.0.0"
+    active: true
+
+    codeReference: "com.fiveive.agent.DocumentProcessorAgent#runFeedbackLoop"
+    sourceFile: "src/main/java/com/fiveive/agent/DocumentProcessorAgent.java"
+    sourceLine: 282
+
+    outputType: "Map<String, Object>"
+    tags:
+      - validation
+      - feedback-loop
+      - re-extraction
+      - llm
+
+    template: |
+      This page was classified as {{classification}} but has minimal extracted data.
+      Please identify any key information that might have been missed.
+
+      Return a JSON object with:
+      - "additionalPairs": {"key": "value", ...}
+      - "notes": ["any observations about the page content"]
+
+      If the page truly has minimal extractable data, return empty objects.
+
+    variables:
+      classification:
+        name: classification
+        description: The page classification (FORM, TABLE_HEAVY, TEXT_HEAVY, etc.)
+        type: String
+        required: true
+
+    modelSettings:
+      temperature: 0.3
+      maxTokens: 500
+
+  - id: validation.quality.check
+    name: Extraction Quality Check
+    description: Validates the quality of extracted data and suggests improvements
+    useCase: validation
+    version: "1.0.0"
+    active: true
+
+    codeReference: "com.fiveive.graph.impl.QualityValidationFeedbackLoop#refine"
+    sourceFile: "src/main/java/com/fiveive/graph/impl/QualityValidationFeedbackLoop.java"
+    sourceLine: 45
+
+    outputType: "Map<String, Object>"
+    tags:
+      - validation
+      - quality
+      - feedback-loop
+      - llm
+
+    template: |
+      Review the following extracted data for quality and completeness.
+
+      Document: {{documentPath}}
+      Total Pages: {{totalPages}}
+      Tables Extracted: {{tableCount}}
+      Key-Value Pairs: {{kvPairCount}}
+
+      Global Metadata:
+      {{globalMetadata}}
+
+      Page Summary:
+      {{pageSummary}}
+
+      Please assess:
+      1. Is the extraction complete?
+      2. Are there any obvious errors or inconsistencies?
+      3. What additional information might be missing?
+
+      Return a JSON object with:
+      - "qualityScore": 0.0-1.0
+      - "issues": ["list of identified issues"]
+      - "suggestions": ["list of improvement suggestions"]
+
+    variables:
+      documentPath:
+        name: documentPath
+        description: Path to the source PDF document
+        type: String
+        required: true
+      totalPages:
+        name: totalPages
+        description: Total number of pages in the document
+        type: Integer
+        required: true
+      tableCount:
+        name: tableCount
+        description: Total number of tables extracted
+        type: Integer
+        required: true
+      kvPairCount:
+        name: kvPairCount
+        description: Total number of key-value pairs extracted
+        type: Integer
+        required: true
+      globalMetadata:
+        name: globalMetadata
+        description: Document-level metadata as JSON string
+        type: String
+        required: true
+      pageSummary:
+        name: pageSummary
+        description: Summary of each page's extractions
+        type: String
+        required: true
+
+    modelSettings:
+      temperature: 0.2
+      maxTokens: 800

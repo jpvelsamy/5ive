@@ -1,0 +1,60 @@
+useCase: classification
+description: Prompts for classifying PDF page content types
+schemaVersion: "1.0"
+
+prompts:
+  - id: classification.page
+    name: Page Content Classification
+    description: Classifies a PDF page into content categories (FORM, TABLE_HEAVY, TEXT_HEAVY, COVER, MIXED, EMPTY)
+    useCase: classification
+    version: "1.0.0"
+    active: true
+
+    codeReference: "com.fiveive.classification.impl.LlmEnhancedPageClassifier#classifyWithLlm"
+    sourceFile: "src/main/java/com/fiveive/classification/impl/LlmEnhancedPageClassifier.java"
+    sourceLine: 83
+
+    outputType: String
+    tags:
+      - classification
+      - page-analysis
+      - llm
+
+    template: |
+      Analyze this page content and classify it as one of:
+      FORM (contains form fields), TABLE_HEAVY (primarily tables),
+      TEXT_HEAVY (primarily paragraphs), COVER (title/cover page),
+      MIXED (combination), or EMPTY (minimal content).
+
+      Page {{pageNumber}} content:
+      {{pageContent}}
+
+      Number of tables detected: {{tableCount}}
+
+      Respond with just the classification type (e.g., "FORM" or "TEXT_HEAVY").
+
+    variables:
+      pageNumber:
+        name: pageNumber
+        description: The page number being classified (1-indexed)
+        type: Integer
+        required: true
+      pageContent:
+        name: pageContent
+        description: The text content of the page (may be truncated)
+        type: String
+        required: true
+      tableCount:
+        name: tableCount
+        description: Number of tables detected on this page by Tabula
+        type: Integer
+        required: true
+
+    modelSettings:
+      temperature: 0.1
+      maxTokens: 50
+
+    examples:
+      "Page 1 with company logo and title": "COVER"
+      "Page with Name: ___ Address: ___ fields": "FORM"
+      "Page with multiple data tables": "TABLE_HEAVY"

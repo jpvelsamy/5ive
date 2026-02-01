@@ -4,9 +4,9 @@ import com.embabel.agent.api.common.Ai;
 import com.fiveive.classification.PageClassifier;
 import com.fiveive.domain.DocumentGraph.PageClassification;
 import com.fiveive.domain.PageContent;
+import com.fiveive.prompt.service.PromptService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
@@ -17,6 +17,8 @@ import java.util.Map;
 /**
  * Page classifier that uses heuristics first, then LLM for ambiguous cases.
  * Decorates HeuristicPageClassifier following Open/Closed Principle.
+ *
+ * <p>Prompt configuration: classification-prompts.yaml#classification.page
  */
 @Component
 @Primary
@@ -24,15 +26,19 @@ public class LlmEnhancedPageClassifier implements PageClassifier {
 
     private static final Logger log = LoggerFactory.getLogger(LlmEnhancedPageClassifier.class);
     private static final int MAX_TEXT_FOR_LLM = 1000;
+    private static final String PROMPT_ID = "classification.page";
 
     private final HeuristicPageClassifier heuristicClassifier;
     private final Ai ai;
+    private final PromptService promptService;
 
     public LlmEnhancedPageClassifier(
             HeuristicPageClassifier heuristicClassifier,
-            Ai ai) {
+            Ai ai,
+            PromptService promptService) {
         this.heuristicClassifier = heuristicClassifier;
         this.ai = ai;
+        this.promptService = promptService;
     }
 
     @Override
@@ -80,7 +86,34 @@ public class LlmEnhancedPageClassifier implements PageClassifier {
 
         String truncatedText = truncateText(page.rawText(), MAX_TEXT_FOR_LLM);
 
-        String prompt = String.format("""
+        // Build prompt from configuration
+        String prompt = buildPrompt(page.pageNumber(), truncatedText, tableCount);
+
+        try {
+            String result = ai.withDefaultLlm().generateText(prompt);
+            PageClassification classification = parseClassification(result);
+            log.debug("LLM classified page {} as {} (was MIXED)", page.pageNumber(), classification);
+            return classification;
+        } catch (Exception e) {
+            log.warn("LLM classification failed for page {}: {}", page.pageNumber(), e.getMessage());
+            return fallback;
+        }
+    }
+
+    private String buildPrompt(int pageNumber, String pageContent, int tableCount) {
+        // Try to use prompt from configuration
+        if (promptService.hasPrompt(PROMPT_ID)) {
+            Map<String, Object> variables = Map.of(
+                "pageNumber", pageNumber,
+                "pageContent", pageContent,
+                "tableCount", tableCount
+            );
+            return promptService.getRenderedPrompt(PROMPT_ID, variables);
+        }
+
+        // Fallback to hardcoded prompt
+        log.warn("Prompt {} not found, using fallback", PROMPT_ID);
+        return String.format("""
             Analyze this page content and classify it as one of:
             FORM (contains form fields), TABLE_HEAVY (primarily tables),
             TEXT_HEAVY (primarily paragraphs), COVER (title/cover page),
@@ -93,20 +126,10 @@ public class LlmEnhancedPageClassifier implements PageClassifier {
 
             Respond with just the classification type (e.g., "FORM" or "TEXT_HEAVY").
             """,
-            page.pageNumber(),
-            truncatedText,
+            pageNumber,
+            pageContent,
             tableCount
         );
-
-        try {
-            String result = ai.withDefaultLlm().generateText(prompt);
-            PageClassification classification = parseClassification(result);
-            log.debug("LLM classified page {} as {} (was MIXED)", page.pageNumber(), classification);
-            return classification;
-        } catch (Exception e) {
-            log.warn("LLM classification failed for page {}: {}", page.pageNumber(), e.getMessage());
-            return fallback;
-        }
     }
 
     private PageClassification parseClassification(String response) {

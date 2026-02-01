@@ -1,0 +1,116 @@
+useCase: extraction
+description: Prompts for extracting key-value pairs and metadata from PDF content
+schemaVersion: "1.0"
+
+prompts:
+  - id: extraction.keyvalue.page
+    name: Page Key-Value Extraction
+    description: Extracts key-value pairs, form fields, and important information from a PDF page
+    useCase: extraction
+    version: "1.0.0"
+    active: true
+
+    codeReference: "com.fiveive.extraction.impl.ClaudeKeyValueExtractor#buildExtractionPrompt"
+    sourceFile: "src/main/java/com/fiveive/extraction/impl/ClaudeKeyValueExtractor.java"
+    sourceLine: 105
+
+    outputType: ExtractedKeyValuePairs
+    tags:
+      - extraction
+      - key-value
+      - form-fields
+      - llm
+
+    template: |
+      Extract key-value pairs, form fields, and important information from this PDF page content.
+      Page number: {{pageNumber}}
+
+      Focus on:
+      1. Form fields (label: value pairs)
+      2. Important metadata (dates, names, IDs, amounts)
+      3. Key information from paragraphs
+
+      Exclude table data as it's extracted separately.
+
+      Page text content:
+      {{pageContent}}
+
+      {{#if hasTableNote}}
+      Note: {{tableCount}} table(s) detected on this page - focus on non-table content.
+      {{/if}}
+
+      Return an ExtractedKeyValuePairs object with:
+      - pageNumber: the page number
+      - pairs: Map of key-value pairs found
+      - formFields: List of FormField objects (label, value, fieldType)
+      - paragraphSummaries: List of key sentences/facts from paragraphs
+
+    variables:
+      pageNumber:
+        name: pageNumber
+        description: The page number being processed (1-indexed)
+        type: Integer
+        required: true
+      pageContent:
+        name: pageContent
+        description: The text content of the page (may be truncated to 2000 chars)
+        type: String
+        required: true
+      tableCount:
+        name: tableCount
+        description: Number of tables detected on this page
+        type: Integer
+        required: false
+        defaultValue: "0"
+      hasTableNote:
+        name: hasTableNote
+        description: Whether to include the table note (tableCount > 0)
+        type: Boolean
+        required: false
+        defaultValue: "false"
+
+    modelSettings:
+      temperature: 0.2
+      maxTokens: 1000
+
+  - id: extraction.global.metadata
+    name: Global Metadata Identification
+    description: Identifies document-level metadata from all extracted key-value pairs
+    useCase: extraction
+    version: "1.0.0"
+    active: true
+
+    codeReference: "com.fiveive.extraction.impl.ClaudeKeyValueExtractor#buildGlobalMetadataPrompt"
+    sourceFile: "src/main/java/com/fiveive/extraction/impl/ClaudeKeyValueExtractor.java"
+    sourceLine: 143
+
+    outputType: "Map<String, String>"
+    tags:
+      - extraction
+      - metadata
+      - document-level
+      - llm
+
+    template: |
+      From these extracted key-value pairs, identify which are document-level metadata
+      (e.g., document title, date, author, document number, company name, etc.)
+      vs page-specific data.
+
+      Extracted pairs:
+      {{allPairs}}
+
+      Return a JSON object containing ONLY the document-level metadata pairs.
+
+    variables:
+      allPairs:
+        name: allPairs
+        description: All key-value pairs collected from all pages (as JSON or string representation)
+        type: String
+        required: true
+
+    modelSettings:
+      temperature: 0.1
+      maxTokens: 500
+
+    examples:
+      '{"Company Name": "Acme Corp", "Row 1": "data"}': '{"Company Name": "Acme Corp"}'

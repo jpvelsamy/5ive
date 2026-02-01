@@ -275,7 +275,30 @@ vlm.batch.batch-size=1
 
 ---
 
-### Prompt 11: [Add next prompt here]
+### Prompt 11: Run process-v2 Command
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Verified full end-to-end pipeline execution via Spring Shell command
+
+> run the process-v2 command on the test pdf
+
+**Execution Results:**
+- Document: Al_Mazaya_2024_10pages.pdf (10 pages)
+- Tables Extracted: 11 (via Tabula)
+- VLM Extraction: 10/10 successful (18,890 input + 9,232 output tokens)
+- Page Classification: COVER (1), TEXT_HEAVY (6), TABLE_HEAVY (3)
+- Global Metadata: 81+ key-value pairs extracted
+- Output: JSON saved to /home/jpvel/agent-test/output.json
+
+**Key Extracted Data:**
+- Company: AL-MAZAYA HOLDING COMPANY - K.S.C. (PUBLIC)
+- Period: FOR THE YEAR ENDED DECEMBER 31, 2024
+- Financial statements data (Share Capital, Reserves, Equity, etc.)
+- Audit procedures and findings (10 paragraph summaries)
+
+---
+
+### Prompt 12: [Add next prompt here]
 **Date:**
 **Outcome:**
 
@@ -313,5 +336,6 @@ vlm.batch.batch-size=1
 | Documentation Update | 8 | Updated claude_kvp_api.md with status, TODOs |
 | Schema Fix | 9 | Fixed ExtractedKeyValuePairs paragraphSummaries |
 | Pipeline Integration | 10 | VLM end-to-end integration verified |
+| Shell Command Test | 11 | process-v2 executed successfully |
 | | | |
 

@@ -4,6 +4,8 @@ import com.embabel.agent.api.annotation.Action;
 import com.embabel.agent.api.annotation.AchievesGoal;
 import com.embabel.agent.api.annotation.Agent;
 import com.fiveive.classification.PageClassifier;
+import com.fiveive.curation.model.ConsolidatedDocument;
+import com.fiveive.curation.service.KeyConsolidationService;
 import com.fiveive.domain.*;
 import com.fiveive.domain.DocumentGraph.PageClassification;
 import com.fiveive.extraction.DocumentLoader;
@@ -13,6 +15,7 @@ import com.fiveive.graph.FeedbackLoop;
 import com.fiveive.graph.GraphBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
@@ -58,6 +61,7 @@ public class DocumentProcessorAgentV2 {
     private final PageClassifier pageClassifier;
     private final GraphBuilder graphBuilder;
     private final FeedbackLoop feedbackLoop;
+    private final KeyConsolidationService keyConsolidationService;
 
     public DocumentProcessorAgentV2(
             DocumentLoader documentLoader,
@@ -65,13 +69,15 @@ public class DocumentProcessorAgentV2 {
             KeyValueExtractor keyValueExtractor,
             PageClassifier pageClassifier,
             GraphBuilder graphBuilder,
-            FeedbackLoop feedbackLoop) {
+            FeedbackLoop feedbackLoop,
+            @Nullable KeyConsolidationService keyConsolidationService) {
         this.documentLoader = documentLoader;
         this.tableExtractor = tableExtractor;
         this.keyValueExtractor = keyValueExtractor;
         this.pageClassifier = pageClassifier;
         this.graphBuilder = graphBuilder;
         this.feedbackLoop = feedbackLoop;
+        this.keyConsolidationService = keyConsolidationService;
     }
 
     // ========== Domain Records for Action Chaining ==========
@@ -107,6 +113,14 @@ public class DocumentProcessorAgentV2 {
      */
     public record ClassifiedPagesResult(
         Map<Integer, PageClassification> classifications
+    ) {}
+
+    /**
+     * Result of key consolidation action.
+     */
+    public record ConsolidatedKeyValuesResult(
+        ConsolidatedDocument consolidatedDocument,
+        Map<String, String> consolidatedMetadata
     ) {}
 
     // ========== Agent Actions ==========
@@ -215,7 +229,43 @@ public class DocumentProcessorAgentV2 {
     }
 
     /**
-     * Action 5: Build the final document graph.
+     * Action 5: Consolidate key-value pairs across pages.
+     * Resolves conflicts and produces unified metadata.
+     * Delegates to KeyConsolidationService component.
+     */
+    @Action
+    public ConsolidatedKeyValuesResult consolidateKeyValues(
+            LoadedDocument document,
+            ExtractedKeyValuesResult keyValuesResult) {
+
+        if (keyConsolidationService == null) {
+            log.info("Action: Key consolidation skipped (service not available)");
+            return new ConsolidatedKeyValuesResult(null, keyValuesResult.globalMetadata());
+        }
+
+        log.info("Action: Consolidating key-value pairs across {} pages", document.totalPages());
+
+        ConsolidatedDocument consolidated = keyConsolidationService.consolidate(
+            document.pdfPath(),
+            keyValuesResult.pairsByPage()
+        );
+
+        // Extract consolidated metadata as simple key-value map
+        Map<String, String> consolidatedMetadata = new HashMap<>();
+        consolidated.globalMetadata().forEach((key, value) ->
+            consolidatedMetadata.put(key, value.bestValue())
+        );
+
+        log.info("Consolidation complete: {} keys, {} unanimous, {} need review",
+            consolidated.stats().totalKeys(),
+            consolidated.stats().unanimousKeys(),
+            consolidated.stats().conflictingKeys());
+
+        return new ConsolidatedKeyValuesResult(consolidated, consolidatedMetadata);
+    }
+
+    /**
+     * Action 6: Build the final document graph.
      * This is the goal-achieving action.
      * Delegates to GraphBuilder and FeedbackLoop components.
      */
@@ -225,9 +275,15 @@ public class DocumentProcessorAgentV2 {
             LoadedDocument document,
             ExtractedTablesResult tablesResult,
             ExtractedKeyValuesResult keyValuesResult,
-            ClassifiedPagesResult classificationsResult) {
+            ClassifiedPagesResult classificationsResult,
+            ConsolidatedKeyValuesResult consolidatedResult) {
 
         log.info("Action: Building document graph with feedback loop");
+
+        // Use consolidated metadata if available, otherwise fall back to extracted metadata
+        Map<String, String> finalMetadata = consolidatedResult != null
+            ? consolidatedResult.consolidatedMetadata()
+            : keyValuesResult.globalMetadata();
 
         // Build initial graph
         DocumentGraph initialGraph = graphBuilder.buildGraph(
@@ -236,7 +292,7 @@ public class DocumentProcessorAgentV2 {
             tablesResult.tablesByPage(),
             keyValuesResult.pairsByPage(),
             classificationsResult.classifications(),
-            keyValuesResult.globalMetadata()
+            finalMetadata
         );
 
         // Run feedback loop for refinement
@@ -271,7 +327,26 @@ public class DocumentProcessorAgentV2 {
         ExtractedTablesResult tables = extractTables(loaded);
         ExtractedKeyValuesResult keyValues = extractKeyValues(loaded, tables);
         ClassifiedPagesResult classifications = classifyPages(loaded, tables);
+        ConsolidatedKeyValuesResult consolidated = consolidateKeyValues(loaded, keyValues);
 
-        return buildDocumentGraph(loaded, tables, keyValues, classifications);
+        return buildDocumentGraph(loaded, tables, keyValues, classifications, consolidated);
+    }
+
+    /**
+     * Process a document and return the consolidated document with full audit trail.
+     * Use this when you need access to conflict reports and alternative values.
+     *
+     * @param pdfPath Path to the PDF file
+     * @return Consolidated document with audit trail, or null if consolidation is not available
+     */
+    public ConsolidatedDocument processAndConsolidate(String pdfPath) {
+        DocumentRequest request = new DocumentRequest(pdfPath);
+
+        LoadedDocument loaded = loadDocument(request);
+        ExtractedTablesResult tables = extractTables(loaded);
+        ExtractedKeyValuesResult keyValues = extractKeyValues(loaded, tables);
+        ConsolidatedKeyValuesResult consolidated = consolidateKeyValues(loaded, keyValues);
+
+        return consolidated.consolidatedDocument();
     }
 }

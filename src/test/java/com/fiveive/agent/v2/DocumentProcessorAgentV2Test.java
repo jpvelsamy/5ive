@@ -158,14 +158,15 @@ class DocumentProcessorAgentV2Test {
 
     @Test
     void testFullAgentFlowWithoutLlm() {
-        // Create agent with mock key-value extractor (no LLM)
+        // Create agent with mock key-value extractor (no LLM, no consolidation)
         DocumentProcessorAgentV2 agent = new DocumentProcessorAgentV2(
             documentLoader,
             tableExtractor,
             new MockKeyValueExtractor(),  // No LLM calls
             pageClassifier,
             graphBuilder,
-            feedbackLoop
+            feedbackLoop,
+            null  // No consolidation service
         );
 
         // Run the full flow
@@ -200,7 +201,8 @@ class DocumentProcessorAgentV2Test {
             new MockKeyValueExtractor(),
             pageClassifier,
             graphBuilder,
-            feedbackLoop
+            feedbackLoop,
+            null  // No consolidation service
         );
 
         // Test individual actions
@@ -225,11 +227,15 @@ class DocumentProcessorAgentV2Test {
         assertNotNull(classifications);
         assertEquals(61, classifications.classifications().size());
 
-        // Action 5 (Goal)
-        DocumentGraph graph = agent.buildDocumentGraph(loaded, tables, keyValues, classifications);
+        // Action 5 (Consolidation - optional)
+        DocumentProcessorAgentV2.ConsolidatedKeyValuesResult consolidated = agent.consolidateKeyValues(loaded, keyValues);
+        assertNotNull(consolidated);
+
+        // Action 6 (Goal)
+        DocumentGraph graph = agent.buildDocumentGraph(loaded, tables, keyValues, classifications, consolidated);
         assertNotNull(graph);
 
-        log.info("All 5 actions executed successfully");
+        log.info("All 6 actions executed successfully");
     }
 
     private ExtractedKeyValuePairs emptyKvPairs(int pageNumber) {

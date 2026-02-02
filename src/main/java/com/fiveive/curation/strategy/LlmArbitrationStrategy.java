@@ -1,13 +1,19 @@
 package com.fiveive.curation.strategy;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fiveive.curation.model.*;
+import jakarta.annotation.PostConstruct;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.prompt.Prompt;
-import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -15,23 +21,26 @@ import java.util.stream.Collectors;
 /**
  * Strategy that uses LLM to arbitrate between conflicting values.
  * This is the fallback when other strategies cannot resolve conflicts.
+ * Uses direct HTTP calls to the Anthropic API.
  */
 @Component
 public class LlmArbitrationStrategy implements ConsolidationStrategy {
 
     private static final Logger log = LoggerFactory.getLogger(LlmArbitrationStrategy.class);
+    private static final String ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
+    private static final String ANTHROPIC_VERSION = "2023-06-01";
 
     private static final String ARBITRATION_PROMPT = """
         You are a document analyst tasked with resolving conflicting values extracted from a PDF document.
 
-        Field: {fieldName}
-        Category: {category}
+        Field: %s
+        Category: %s
 
         The following values were extracted from different pages:
-        {valueList}
+        %s
 
         Context for each value:
-        {contextList}
+        %s
 
         Based on the page types and extraction contexts, determine which value is most likely correct.
         Consider:
@@ -44,14 +53,50 @@ public class LlmArbitrationStrategy implements ConsolidationStrategy {
         {"selectedValue": "the chosen value", "confidence": 0.85, "reasoning": "brief explanation"}
         """;
 
-    private final ChatClient.Builder chatClientBuilder;
+    @Value("${spring.ai.anthropic.api-key:${ANTHROPIC_API_KEY:}}")
+    private String configuredApiKey;
 
-    public LlmArbitrationStrategy(ChatClient.Builder chatClientBuilder) {
-        this.chatClientBuilder = chatClientBuilder;
+    @Value("${curation.consolidation.llm-arbitration.model:claude-sonnet-4-5-20250929}")
+    private String modelId;
+
+    @Value("${curation.consolidation.llm-arbitration.max-tokens:512}")
+    private int maxTokens;
+
+    private final ObjectMapper objectMapper;
+    private HttpClient httpClient;
+    private String apiKey;
+    private boolean available = false;
+
+    public LlmArbitrationStrategy(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
+    @PostConstruct
+    public void init() {
+        // Try configured key first, then environment variable
+        this.apiKey = configuredApiKey;
+        if (apiKey == null || apiKey.isBlank()) {
+            apiKey = System.getenv("ANTHROPIC_API_KEY");
+        }
+
+        if (apiKey != null && !apiKey.isBlank()) {
+            this.httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(60))
+                .build();
+            this.available = true;
+            log.info("LlmArbitrationStrategy initialized with model: {}", modelId);
+        } else {
+            log.warn("LlmArbitrationStrategy: No API key configured. LLM arbitration will use fallback.");
+        }
     }
 
     @Override
     public ConsolidatedValue consolidate(ValueCluster cluster, double threshold) {
+        if (!available) {
+            log.debug("LLM arbitration not available, using fallback");
+            return fallbackConsolidation(cluster, threshold);
+        }
+
         try {
             return arbitrateWithLlm(cluster, threshold);
         } catch (Exception e) {
@@ -60,7 +105,7 @@ public class LlmArbitrationStrategy implements ConsolidationStrategy {
         }
     }
 
-    private ConsolidatedValue arbitrateWithLlm(ValueCluster cluster, double threshold) {
+    private ConsolidatedValue arbitrateWithLlm(ValueCluster cluster, double threshold) throws Exception {
         String fieldName = cluster.key().canonicalKey();
         String category = cluster.key().category().name();
 
@@ -78,16 +123,29 @@ public class LlmArbitrationStrategy implements ConsolidationStrategy {
                 o.value()))
             .collect(Collectors.joining("\n"));
 
-        PromptTemplate template = new PromptTemplate(ARBITRATION_PROMPT);
-        Prompt prompt = template.create(Map.of(
-            "fieldName", fieldName,
-            "category", category,
-            "valueList", valueList,
-            "contextList", contextList
-        ));
+        String prompt = String.format(ARBITRATION_PROMPT, fieldName, category, valueList, contextList);
 
-        ChatClient chatClient = chatClientBuilder.build();
-        String response = chatClient.prompt(prompt).call().content();
+        // Build request body
+        String requestBody = buildRequestBody(prompt);
+
+        // Send HTTP request
+        HttpRequest request = HttpRequest.newBuilder()
+            .uri(URI.create(ANTHROPIC_API_URL))
+            .header("Content-Type", "application/json")
+            .header("x-api-key", apiKey)
+            .header("anthropic-version", ANTHROPIC_VERSION)
+            .timeout(Duration.ofSeconds(60))
+            .POST(HttpRequest.BodyPublishers.ofString(requestBody))
+            .build();
+
+        HttpResponse<String> httpResponse = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+        if (httpResponse.statusCode() != 200) {
+            throw new RuntimeException("LLM API error: " + httpResponse.statusCode() + " - " + httpResponse.body());
+        }
+
+        // Parse response
+        String response = extractTextFromResponse(httpResponse.body());
 
         // Parse LLM response
         ArbitrationResult result = parseArbitrationResult(response, cluster);
@@ -104,6 +162,25 @@ public class LlmArbitrationStrategy implements ConsolidationStrategy {
         );
     }
 
+    private String buildRequestBody(String prompt) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("model", modelId);
+        body.put("max_tokens", maxTokens);
+        body.put("messages", List.of(
+            Map.of("role", "user", "content", prompt)
+        ));
+        return objectMapper.writeValueAsString(body);
+    }
+
+    private String extractTextFromResponse(String responseBody) throws Exception {
+        var responseNode = objectMapper.readTree(responseBody);
+        var contentArray = responseNode.get("content");
+        if (contentArray != null && contentArray.isArray() && !contentArray.isEmpty()) {
+            return contentArray.get(0).get("text").asText();
+        }
+        throw new RuntimeException("No content in API response");
+    }
+
     private ArbitrationResult parseArbitrationResult(String response, ValueCluster cluster) {
         try {
             // Extract JSON from response
@@ -112,7 +189,7 @@ public class LlmArbitrationStrategy implements ConsolidationStrategy {
                 json = response.substring(response.indexOf("{"), response.lastIndexOf("}") + 1);
             }
 
-            // Simple JSON parsing (avoiding full Jackson dependency for this)
+            // Simple JSON parsing
             String selectedValue = extractJsonString(json, "selectedValue");
             double confidence = extractJsonDouble(json, "confidence");
             String reasoning = extractJsonString(json, "reasoning");
@@ -170,7 +247,7 @@ public class LlmArbitrationStrategy implements ConsolidationStrategy {
             confidence,
             alternatives,
             cluster.getSourcePages(),
-            "LLM arbitration failed, fell back to most frequent value",
+            "LLM arbitration unavailable, fell back to most frequent value",
             threshold
         );
     }

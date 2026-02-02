@@ -1,5 +1,63 @@
 # Key Consolidation Agent - Design Document
 
+## Quick Summary
+
+### Key Design Decisions
+
+| Decision | Configuration |
+|----------|---------------|
+| Key Normalization | `defaultAdapter: "llm"` (with rule-based fallback) |
+| Conflict Threshold | `conflictThreshold: 0.90` |
+| Page Authority | COVER: 1.0 → TABLE_HEAVY: 0.8 → TEXT_HEAVY: 0.6 |
+| Immutability | `preserveAllValues: true`, `storeAlternatives: true` |
+
+### Architecture at a Glance
+
+```
+ExtractedKeyValuePairs (per page)
+         │
+         ▼
+┌─────────────────────┐
+│  Key Normalizer     │ ◄── LLM Adapter (default)
+│  (semantic grouping)│ ◄── RuleBased Adapter (fallback)
+└─────────────────────┘
+         │
+         ▼
+┌─────────────────────┐
+│  Value Clustering   │  Group all values by normalized key
+└─────────────────────┘
+         │
+         ▼
+┌─────────────────────┐
+│  Confidence Scorer  │  5 weighted factors (frequency, authority, etc.)
+└─────────────────────┘
+         │
+         ├── ≥90%: Auto-resolve
+         ├── 70-90%: Flag for review
+         └── <70%: LLM Arbitration
+         │
+         ▼
+┌─────────────────────┐
+│ ConsolidatedDocument│
+│ ├── globalMetadata  │  (consolidated)
+│ ├── alternatives    │  (preserved)
+│ ├── conflicts       │  (for human review)
+│ └── auditTrail      │  (immutable original)
+└─────────────────────┘
+```
+
+### Confidence Scoring Weights
+
+| Factor | Weight | Description |
+|--------|--------|-------------|
+| Frequency | 0.25 | More occurrences = higher score |
+| Page Authority | 0.25 | Cover page wins |
+| Value Completeness | 0.20 | Longer/detailed preferred |
+| First Occurrence | 0.15 | Earlier pages authoritative |
+| Consistency | 0.15 | Agrees with related fields |
+
+---
+
 ## Overview
 
 The Key Consolidation Agent is responsible for consolidating extracted key-value pairs across all pages of a document, resolving conflicts, and producing a unified view while preserving all original data.
@@ -10,7 +68,7 @@ All behavior is controlled via `src/main/resources/config/post_processing_curati
 
 ---
 
-## Architecture
+## Detailed Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────────┐

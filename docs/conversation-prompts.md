@@ -323,7 +323,21 @@ vlm.batch.batch-size=1
 
 ---
 
-### Prompt 13: [Add next prompt here]
+### Prompt 13: Organize Documentation
+**Date:** 2026-02-01
+**Status:** Completed
+**Outcome:** Added design summary and moved all documentation to docs/ folder
+
+> I want the design summary to be added to docs/key-consolidation-agent-design.md and move all the md files inside the root folder into doc folder.
+
+**Files Changed:**
+- `docs/key-consolidation-agent-design.md` - Added Quick Summary section at top
+- Moved to `docs/`: embabel.md, command_history.md, claude_kvp_api.md, conversation-prompts.md
+- `CLAUDE.md` - Kept in root (required by Claude Code)
+
+---
+
+### Prompt 14: [Add next prompt here]
 **Date:**
 **Outcome:**
 
@@ -363,5 +377,6 @@ vlm.batch.batch-size=1
 | Pipeline Integration | 10 | VLM end-to-end integration verified |
 | Shell Command Test | 11 | process-v2 executed successfully |
 | Consolidation Design | 12 | Key Consolidation Agent architecture |
+| Organize Docs | 13 | Moved .md files to docs/ folder |
 | | | |
 

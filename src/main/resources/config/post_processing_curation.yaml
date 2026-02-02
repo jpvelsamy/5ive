@@ -1,0 +1,160 @@
+# =============================================================================
+# Post-Processing Curation Configuration
+# =============================================================================
+# This configuration controls the Key Consolidation Agent behavior for
+# consolidating extracted key-value pairs across document pages.
+#
+# Code Reference: com.fiveive.curation.KeyConsolidationAgent
+# =============================================================================
+
+curation:
+  # ---------------------------------------------------------------------------
+  # Key Normalization Settings
+  # ---------------------------------------------------------------------------
+  keyNormalization:
+    # Adapter to use: "llm" or "rule-based"
+    # LLM provides semantic understanding, rule-based is faster/cheaper
+    defaultAdapter: "llm"
+
+    # LLM adapter settings
+    llm:
+      enabled: true
+      model: "claude-sonnet-4-5-20250929"
+      maxTokens: 1024
+      temperature: 0.1
+      # Batch keys for efficiency (send N keys per LLM call)
+      batchSize: 20
+      # Cache normalized keys to avoid repeated LLM calls
+      cacheEnabled: true
+      cacheTtlMinutes: 60
+
+    # Rule-based adapter settings
+    ruleBased:
+      enabled: true
+      # Lowercase and remove special characters
+      lowercaseKeys: true
+      removeSpecialChars: true
+      # Synonym mappings for common key variations
+      synonyms:
+        - canonical: "company_name"
+          variants: ["company", "organization", "entity", "firm", "corp", "corporation"]
+        - canonical: "document_date"
+          variants: ["date", "report_date", "statement_date", "period_end", "as_of"]
+        - canonical: "document_type"
+          variants: ["type", "report_type", "statement_type"]
+        - canonical: "currency"
+          variants: ["currency_code", "monetary_unit", "denomination"]
+        - canonical: "period"
+          variants: ["reporting_period", "fiscal_period", "year", "fiscal_year"]
+        - canonical: "total_equity"
+          variants: ["equity", "shareholders_equity", "total_shareholders_equity"]
+        - canonical: "total_assets"
+          variants: ["assets", "total_asset"]
+        - canonical: "total_liabilities"
+          variants: ["liabilities", "total_liability"]
+      # Patterns to detect key categories
+      categoryPatterns:
+        DATE: ["date", "period", "year", "month", "quarter", "fiscal"]
+        FINANCIAL: ["balance", "total", "amount", "value", "reserve", "capital", "equity", "asset", "liability", "profit", "loss", "revenue", "income", "expense"]
+        IDENTIFIER: ["id", "number", "code", "reference", "account"]
+        METADATA: ["name", "title", "type", "company", "document", "report"]
+
+  # ---------------------------------------------------------------------------
+  # Confidence Scoring Settings
+  # ---------------------------------------------------------------------------
+  confidenceScoring:
+    # Minimum confidence threshold for auto-resolution (0.0 - 1.0)
+    # Values below this threshold are flagged for human review
+    conflictThreshold: 0.90
+
+    # Scoring weights (must sum to 1.0)
+    weights:
+      frequency: 0.25        # More occurrences = higher confidence
+      pageAuthority: 0.25    # Page type authority ranking
+      valueCompleteness: 0.20 # Longer/more detailed values preferred
+      firstOccurrence: 0.15  # Earlier pages often more authoritative
+      consistency: 0.15      # Agreement with related fields
+
+    # Page authority hierarchy (higher = more authoritative)
+    pageAuthorityScores:
+      COVER: 1.0
+      TABLE_HEAVY: 0.8
+      TEXT_HEAVY: 0.6
+      FORM: 0.7
+      UNKNOWN: 0.3
+
+    # Value completeness scoring
+    valueCompleteness:
+      # Minimum length to be considered "complete"
+      minCompleteLength: 10
+      # Bonus for values containing certain patterns
+      bonusPatterns:
+        - pattern: "\\d{4}"  # Contains year
+          bonus: 0.05
+        - pattern: "K\\.S\\.C\\.|LLC|Inc\\.|Ltd\\."  # Legal entity suffix
+          bonus: 0.1
+        - pattern: "\\d+,\\d{3}"  # Formatted number
+          bonus: 0.05
+
+  # ---------------------------------------------------------------------------
+  # Consolidation Strategy Settings
+  # ---------------------------------------------------------------------------
+  consolidation:
+    # Default strategy when values conflict
+    # Options: UNANIMOUS, MAJORITY_VOTE, AUTHORITY_BASED, LONGEST_VALUE, LLM_ARBITRATION
+    defaultStrategy: "AUTHORITY_BASED"
+
+    # Use LLM arbitration for low-confidence consolidations
+    llmArbitration:
+      enabled: true
+      # Trigger LLM when confidence is below this threshold
+      triggerThreshold: 0.70
+      model: "claude-sonnet-4-5-20250929"
+      maxTokens: 512
+      temperature: 0.2
+
+    # Strategy per key category (overrides default)
+    categoryStrategies:
+      METADATA: "AUTHORITY_BASED"      # Cover page wins
+      FINANCIAL: "LONGEST_VALUE"       # Most complete number
+      DATE: "FIRST_OCCURRENCE"         # First date seen
+      IDENTIFIER: "MAJORITY_VOTE"      # Most common ID
+
+  # ---------------------------------------------------------------------------
+  # Immutability & Audit Trail Settings
+  # ---------------------------------------------------------------------------
+  immutability:
+    # Preserve all original extractions
+    preserveAllValues: true
+    # Store alternative values for each consolidated key
+    storeAlternatives: true
+    # Maximum alternatives to store per key
+    maxAlternatives: 5
+    # Include source page references
+    includeSourcePages: true
+    # Include extraction timestamps
+    includeTimestamps: true
+
+  # ---------------------------------------------------------------------------
+  # Output Settings
+  # ---------------------------------------------------------------------------
+  output:
+    # Include conflicts in output
+    includeConflicts: true
+    # Include full audit trail
+    includeAuditTrail: true
+    # Group output by category
+    groupByCategory: true
+    # Sort keys alphabetically within groups
+    sortKeys: true
+
+  # ---------------------------------------------------------------------------
+  # Human Review Settings
+  # ---------------------------------------------------------------------------
+  humanReview:
+    # Flag conflicts below threshold for review
+    enabled: true
+    # Maximum conflicts to flag per document
+    maxFlagged: 50
+    # Priority ordering for review queue
+    priorityOrder: ["FINANCIAL", "METADATA", "IDENTIFIER", "DATE"]

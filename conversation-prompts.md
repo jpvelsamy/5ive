@@ -298,7 +298,32 @@ vlm.batch.batch-size=1
 
 ---
 
-### Prompt 12: [Add next prompt here]
+### Prompt 12: Design Key Consolidation Agent
+**Date:** 2026-02-01
+**Status:** Design Complete
+**Outcome:** Created comprehensive design for Key Consolidation Agent with YAML configuration
+
+> Now that we have done this. There should be agent that picks up keys and consolidates them across all the pages... [design discussion]
+
+**Design Decisions:**
+1. Key normalization: Dual adapters (LLM default + Rule-based fallback)
+2. Conflict threshold: 90% confidence for auto-resolution
+3. Page authority: COVER > TABLE_HEAVY > TEXT_HEAVY
+4. Immutability: Preserve all values, store alternatives
+
+**Files Created:**
+- `src/main/resources/config/post_processing_curation.yaml` - Configuration file
+- `docs/key-consolidation-agent-design.md` - Full design document
+
+**Architecture Components:**
+- KeyNormalizer (interface) with LLM and RuleBased adapters
+- WeightedConfidenceScorer (5 factors, configurable weights)
+- ConsolidationStrategies (UNANIMOUS, MAJORITY_VOTE, AUTHORITY_BASED, LLM_ARBITRATION)
+- ConsolidatedDocument output with audit trail
+
+---
+
+### Prompt 13: [Add next prompt here]
 **Date:**
 **Outcome:**
 
@@ -337,5 +362,6 @@ vlm.batch.batch-size=1
 | Schema Fix | 9 | Fixed ExtractedKeyValuePairs paragraphSummaries |
 | Pipeline Integration | 10 | VLM end-to-end integration verified |
 | Shell Command Test | 11 | process-v2 executed successfully |
+| Consolidation Design | 12 | Key Consolidation Agent architecture |
 | | | |
 

@@ -4,6 +4,7 @@ import com.fiveive.agent.v3.domain.PipelineResult;
 import com.fiveive.agent.v3.orchestrator.DocumentPipelineOrchestrator;
 import com.fiveive.domain.DocumentGraph;
 import com.fiveive.domain.DocumentGraph.PageExtraction;
+import com.fiveive.logging.ConversationLogger;
 import com.fiveive.vlm.adapter.ClaudeVlmAdapter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,6 +51,18 @@ public class DocumentProcessorCommandsV3 {
         if (!pdfFile.exists()) {
             return "Error: PDF file not found: " + pdfPath;
         }
+
+        // Determine output directory for session log file
+        String logDir;
+        if (!outputPath.isEmpty()) {
+            logDir = new File(outputPath).getAbsoluteFile().getParent();
+        } else {
+            logDir = pdfFile.getAbsoluteFile().getParent();
+        }
+
+        // Start session log file before pipeline runs
+        String sessionId = ConversationLogger.startSession(pdfPath);
+        String logFilePath = ConversationLogger.startSessionLogFile(logDir, sessionId);
 
         try {
             log.info("Starting V3 multi-agent pipeline for: {}", pdfPath);
@@ -120,10 +133,19 @@ public class DocumentProcessorCommandsV3 {
                 }
             }
 
+            // Stop session log file and include path in output
+            String savedLogPath = ConversationLogger.stopSessionLogFile();
+            ConversationLogger.endSession();
+            if (savedLogPath != null) {
+                output.append(String.format("Session log saved to: %s\n", savedLogPath));
+            }
+
             return output.toString();
 
         } catch (Exception e) {
             log.error("V3 pipeline failed: {}", e.getMessage(), e);
+            ConversationLogger.stopSessionLogFile();
+            ConversationLogger.endSession();
             return "Error processing document: " + e.getMessage();
         }
     }

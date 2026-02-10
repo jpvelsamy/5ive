@@ -1,5 +1,9 @@
 package com.fiveive.logging;
 
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.encoder.PatternLayoutEncoder;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.FileAppender;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -7,6 +11,8 @@ import org.slf4j.MDC;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.UUID;
 
 /**
@@ -33,10 +39,24 @@ public final class ConversationLogger {
     public static final String MDC_STEP = "step";
     public static final String MDC_COMPONENT = "component";
 
+    private static final String CONVERSATION_PATTERN =
+        "%d{HH:mm:ss.SSS} [%X{sessionId:-system}|%X{step:--}|%X{component:-5ive}] %-5level %logger{20} - %msg%n";
+    private static final String SESSION_APPENDER_NAME = "SESSION_FILE";
+
     private static final ThreadLocal<Instant> sessionStart = new ThreadLocal<>();
+    private static final ThreadLocal<String> sessionLogPath = new ThreadLocal<>();
 
     private ConversationLogger() {
         // Static utility — no instantiation
+    }
+
+    /**
+     * Check if a session is already active on the current thread.
+     *
+     * @return true if a session is active
+     */
+    public static boolean hasActiveSession() {
+        return MDC.get(MDC_SESSION_ID) != null;
     }
 
     /**
@@ -104,5 +124,66 @@ public final class ConversationLogger {
      */
     public static void setComponent(String componentName) {
         MDC.put(MDC_COMPONENT, componentName);
+    }
+
+    /**
+     * Start a session-specific log file in the given directory.
+     * All log output will be duplicated to this file until {@link #stopSessionLogFile()} is called.
+     *
+     * @param outputDir directory where the log file will be created
+     * @param sessionId the session ID to include in the filename
+     * @return the absolute path to the created log file
+     */
+    public static String startSessionLogFile(String outputDir, String sessionId) {
+        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
+        String logFileName = String.format("session-%s-%s.log", sessionId, timestamp);
+        String logFilePath = Path.of(outputDir, logFileName).toAbsolutePath().toString();
+
+        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+
+        PatternLayoutEncoder encoder = new PatternLayoutEncoder();
+        encoder.setContext(context);
+        encoder.setPattern(CONVERSATION_PATTERN);
+        encoder.start();
+
+        FileAppender<ILoggingEvent> fileAppender = new FileAppender<>();
+        fileAppender.setContext(context);
+        fileAppender.setName(SESSION_APPENDER_NAME);
+        fileAppender.setFile(logFilePath);
+        fileAppender.setEncoder(encoder);
+        fileAppender.start();
+
+        ch.qos.logback.classic.Logger rootLogger = context.getLogger(ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME);
+        rootLogger.addAppender(fileAppender);
+
+        sessionLogPath.set(logFilePath);
+        log.info("Session log file started: {}", logFilePath);
+        return logFilePath;
+    }
+
+    /**
+     * Stop the session-specific log file appender and flush output.
+     *
+     * @return the path to the log file that was written, or null if none was active
+     */
+    public static String stopSessionLogFile() {
+        String logPath = sessionLogPath.get();
+        if (logPath == null) {
+            return null;
+        }
+
+        LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
+        ch.qos.logback.classic.Logger rootLogger = context.getLogger(ch.qos.logback.classic.Logger.ROOT_LOGGER_NAME);
+
+        FileAppender<ILoggingEvent> appender =
+            (FileAppender<ILoggingEvent>) rootLogger.getAppender(SESSION_APPENDER_NAME);
+        if (appender != null) {
+            log.info("Session log file saved: {}", logPath);
+            rootLogger.detachAppender(appender);
+            appender.stop();
+        }
+
+        sessionLogPath.remove();
+        return logPath;
     }
 }

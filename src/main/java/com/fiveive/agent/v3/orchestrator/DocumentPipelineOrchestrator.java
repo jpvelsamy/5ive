@@ -62,7 +62,11 @@ public class DocumentPipelineOrchestrator {
      * @return PipelineResult containing the document graph and quality metadata
      */
     public PipelineResult processDocument(String pdfPath) {
-        String sessionId = ConversationLogger.startSession(pdfPath);
+        // If a session is already active (started by shell command), reuse it
+        boolean ownSession = !ConversationLogger.hasActiveSession();
+        if (ownSession) {
+            ConversationLogger.startSession(pdfPath);
+        }
         final int totalSteps = 6;
         List<String> warnings = new ArrayList<>();
         Map<String, PipelineResult.StageReport> reports = new LinkedHashMap<>();
@@ -177,7 +181,9 @@ public class DocumentPipelineOrchestrator {
             log.error("Pipeline failed: {}", e.getMessage(), e);
             throw new PipelineException("pipeline", e);
         } finally {
-            ConversationLogger.endSession();
+            if (ownSession) {
+                ConversationLogger.endSession();
+            }
         }
     }
 

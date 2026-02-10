@@ -424,6 +424,35 @@ vlm.batch.batch-size=1
 
 ---
 
+### Prompt 17: Architectural Review — Stages as Individual Agents
+**Date:** 2026-02-10
+**Status:** Completed (Analysis & Opinion)
+**Outcome:** Confirmed that DocumentLoader, TableExtractor, KeyValueExtractor, PageClassifier, and GraphBuilder should each be promoted from service interfaces to autonomous Embabel agents. Analysis revealed that the current V2 agent manually orchestrates actions (bypassing Embabel's GOAP engine) and underutilizes AgentPlatform, @Export, ProcessOptions, and OperationContext.
+
+> I was going through the code and came to realise that DocumentLoader, TableExtractor, KeyValueExtractor, PageClassifier, Grapbuilder interfaces should have been agents on their own rather than DocumentProcessorAgentV2 alone being an agent. Why ? Because each of these stages have their known unknowns that are ought to be accomplished as goals that Embabel framework would have to support, I presume they need to be considered as agents. What would be your well considered opinion on this pespective
+
+**Key Findings:**
+- Each stage has its own goal with distinct failure modes, retry strategies, and quality criteria — hallmarks of an autonomous agent
+- Current GOAP annotations exist but are bypassed by imperative manual orchestration in `processDocument()`
+- Embabel features not in use: AgentPlatform, @Export, ProcessOptions, OperationContext, role-based LLM selection
+- Embabel 0.3.1 lacks built-in multi-agent message passing, so orchestrator wiring would remain manual initially
+
+**Proposed Architecture:**
+```
+DocumentProcessorOrchestrator (meta-agent/coordinator)
+  ├── DocumentLoaderAgent        @AchievesGoal: LoadedDocument
+  ├── TableExtractorAgent        @AchievesGoal: ExtractedTables
+  ├── KeyValueExtractorAgent     @AchievesGoal: ExtractedKeyValues
+  ├── PageClassifierAgent        @AchievesGoal: ClassifiedPages
+  ├── ConsolidationAgent         @AchievesGoal: ConsolidatedData
+  └── GraphBuilderAgent          @AchievesGoal: DocumentGraph
+```
+
+**Files Changed:**
+- None (analysis-only)
+
+---
+
 ## Session 2: [Date]
 
 ### Prompt N: [Title]
@@ -457,4 +486,5 @@ vlm.batch.batch-size=1
 | Build + Pipeline Run | 14 | Full build, tests, process-v2, dashboard |
 | Logging Infra | 15 | Conversational logging with MDC session/step tracking |
 | Build Verification | 16 | Full Maven build + unit tests, 48 run, 0 failures |
+| Multi-Agent Architecture | 17 | Each pipeline stage should be its own Embabel agent |
 

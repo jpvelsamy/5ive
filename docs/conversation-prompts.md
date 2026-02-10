@@ -453,6 +453,31 @@ DocumentProcessorOrchestrator (meta-agent/coordinator)
 
 ---
 
+### Prompt 18: Multi-Agent Refactoring Design Document
+**Date:** 2026-02-10
+**Status:** Completed
+**Outcome:** Created comprehensive refactoring design note for promoting pipeline stages to individual Embabel agents
+
+> Please write a detailed refactoring design note on how to implement the multi-agent architecture and store it in multi-agent-embabel-flow.md under docs folder. Lets both review it first.
+
+**Document Sections:**
+1. Executive Summary — why refactoring, what changes, what stays
+2. Current Architecture Analysis — GOAP bypassed, no per-stage recovery, inner types invisible to Blackboard
+3. Target Architecture — v3 package with 6 agents + orchestrator, parallel steps 3+4
+4. Domain Type Changes — 5 promoted records, 3 Aggregation types, PipelineResult/Exception
+5. Agent Specifications — per-agent: annotations, deps, action methods, error handling, quality criteria, degraded operation
+6. Orchestrator Design — explicit sequencing with CompletableFuture parallelism, partial failure handling
+7. ConversationLogger Adaptation — no changes needed
+8. Configuration Changes — additive pipeline properties
+9. Test Strategy — 38 existing tests preserved, 8 new test files
+10. Migration Strategy — Phase 1 (parallel), Phase 2 (cutover), Phase 3 (cleanup)
+11. File Inventory — 25 new files, 3 modified, 4 deleted
+
+**Files Created:**
+- `docs/multi-agent-embabel-flow.md`
+
+---
+
 ## Session 2: [Date]
 
 ### Prompt N: [Title]
@@ -487,4 +512,5 @@ DocumentProcessorOrchestrator (meta-agent/coordinator)
 | Logging Infra | 15 | Conversational logging with MDC session/step tracking |
 | Build Verification | 16 | Full Maven build + unit tests, 48 run, 0 failures |
 | Multi-Agent Architecture | 17 | Each pipeline stage should be its own Embabel agent |
+| Multi-Agent Design Doc | 18 | Full refactoring design: 6 agents, orchestrator, 3-phase migration |
 

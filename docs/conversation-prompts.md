@@ -532,6 +532,60 @@ DocumentProcessorOrchestrator (meta-agent/coordinator)
 
 ---
 
+### Prompt 20: Add process-v3 Shell Command & End-to-End Run
+**Date:** 2026-02-10
+**Status:** Completed
+**Outcome:** Created `process-v3` shell command wired to the V3 multi-agent orchestrator. Verified end-to-end with live Anthropic API on test PDF.
+
+> Can you also ensure that you add process-v3 command... run process-v3 with this new key
+
+**Files Created:**
+- `src/main/java/com/fiveive/shell/DocumentProcessorCommandsV3.java` — Shell command for V3 pipeline with `--path`, `--output`, `--api-key` options
+
+**Pipeline Results (process-v3 on Al_Mazaya_2024_10pages.pdf):**
+
+| Stage | Status | Duration |
+|-------|--------|----------|
+| DocumentLoader | OK | 2.1s |
+| TableExtractor | OK | 2.6s |
+| VLM-Extractor | OK | 2m 40s |
+| Classifier (parallel) | OK | 2m 40s |
+| Consolidator | OK | 1m 32s |
+| GraphBuilder | OK | 4ms |
+
+- Total time: 4m 16s
+- 10/10 pages extracted successfully
+- 61 global metadata keys, 66 consolidated keys (54 unanimous, 1 auto-resolved, 11 need review)
+- Tokens: 18,890 input + 8,841 output
+- Classifications: COVER (1), TEXT_HEAVY (6), TABLE_HEAVY (3)
+- Page 8 richest extraction: 37 KV pairs
+- JSON saved to `/home/jpvel/agent-test/output-v3.json`
+
+---
+
+### Prompt 21: Add Session Log File to process-v3 Output
+**Date:** 2026-02-10
+**Status:** Completed
+**Outcome:** Added dynamic session log file output to `process-v3`. Pipeline now generates a log file alongside the JSON output in the same directory, named `session-<id>-<timestamp>.log`.
+
+> Can you also ensure that you create a log file under the same folder the current session that I can review post your execution here
+
+**Files Changed:**
+- `src/main/java/com/fiveive/logging/ConversationLogger.java` — Added `hasActiveSession()`, `startSessionLogFile()`, `stopSessionLogFile()` methods. Uses Logback's programmatic API to attach/detach a `FileAppender` at runtime for the session duration.
+- `src/main/java/com/fiveive/shell/DocumentProcessorCommandsV3.java` — Starts session + log file before pipeline, stops and reports path after completion.
+- `src/main/java/com/fiveive/agent/v3/orchestrator/DocumentPipelineOrchestrator.java` — Added `hasActiveSession()` check to avoid double session start when called from shell command.
+
+**Session Log File:**
+- Path: `/home/jpvel/agent-test/session-629479a5-20260210_184622.log` (12KB, 73 lines)
+- Contains full conversational pipeline trace with `[sessionId|step/total|component]` context
+- Captures all 6 stages: DocumentLoader → TableExtractor → KVP+Classifier (parallel) → Consolidator → GraphBuilder
+
+**Output Files Generated per Run:**
+- `output-v3.json` — JSON extraction results
+- `session-<id>-<timestamp>.log` — Full pipeline session log
+
+---
+
 ## Session 2: [Date]
 
 ### Prompt N: [Title]
@@ -568,4 +622,6 @@ DocumentProcessorOrchestrator (meta-agent/coordinator)
 | Multi-Agent Architecture | 17 | Each pipeline stage should be its own Embabel agent |
 | Multi-Agent Design Doc | 18 | Full refactoring design: 6 agents, orchestrator, 3-phase migration |
 | Phase 1 Implementation | 19 | v3 multi-agent pipeline: 25 new files, 73 tests pass, v2 untouched |
+| process-v3 Command | 20 | Shell command for V3 pipeline, verified end-to-end with live API |
+| Session Log File | 21 | Dynamic per-session log file saved alongside JSON output |
 

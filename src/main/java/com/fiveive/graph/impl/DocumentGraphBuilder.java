@@ -38,7 +38,7 @@ public class DocumentGraphBuilder implements GraphBuilder {
             Map<Integer, PageClassification> classifications,
             Map<String, String> globalMetadata) {
 
-        log.info("Building document graph for {} pages", pages.size());
+        log.info("Building the final document graph for {} pages", pages.size());
 
         // Build page extractions
         List<PageExtraction> pageExtractions = new ArrayList<>();

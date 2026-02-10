@@ -31,13 +31,13 @@ public class QualityValidationFeedbackLoop implements FeedbackLoop {
 
     @Override
     public DocumentGraph refine(DocumentGraph graph) {
-        log.info("Running feedback loop with {} iterations max", config.maxIterations());
+        log.info("Running quality checks (up to {} iterations)", config.maxIterations());
 
         DocumentGraph current = graph;
 
         for (int iteration = 0; iteration < config.maxIterations(); iteration++) {
             if (!needsRefinement(current)) {
-                log.info("Graph meets quality threshold after {} iterations", iteration);
+                log.info("Quality looks good after {} iterations", iteration);
                 break;
             }
 

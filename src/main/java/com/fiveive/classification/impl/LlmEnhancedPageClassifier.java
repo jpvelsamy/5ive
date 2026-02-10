@@ -59,7 +59,7 @@ public class LlmEnhancedPageClassifier implements PageClassifier {
             List<PageContent> pages,
             Map<Integer, Integer> tableCountByPage) {
 
-        log.info("Classifying {} pages with LLM enhancement", pages.size());
+        log.info("Classifying {} pages (heuristic first, LLM for ambiguous)", pages.size());
 
         Map<Integer, PageClassification> classifications = new HashMap<>();
 
@@ -74,7 +74,7 @@ public class LlmEnhancedPageClassifier implements PageClassifier {
         for (PageClassification c : classifications.values()) {
             summary.merge(c, 1L, Long::sum);
         }
-        log.info("Classification summary: {}", summary);
+        log.info("Classification done: {}", summary);
 
         return classifications;
     }

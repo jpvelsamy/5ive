@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+
+    <!-- Conversational log pattern with MDC context: [sessionId|step|component] -->
+    <property name="CONVERSATION_PATTERN"
+              value="%d{HH:mm:ss.SSS} [%X{sessionId:-system}|%X{step:--}|%X{component:-5ive}] %-5level %logger{20} - %msg%n"/>
+
+    <!-- Default profile: console output with conversational pattern -->
+    <springProfile name="default,!file">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>${CONVERSATION_PATTERN}</pattern>
+            </encoder>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+    </springProfile>
+
+    <!-- File profile: rolling file appender for persistent session logs -->
+    <springProfile name="file">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>${CONVERSATION_PATTERN}</pattern>
+            </encoder>
+        </appender>
+
+        <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>logs/5ive-session.log</file>
+            <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                <fileNamePattern>logs/5ive-session.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+                <maxFileSize>10MB</maxFileSize>
+                <maxHistory>7</maxHistory>
+                <totalSizeCap>100MB</totalSizeCap>
+            </rollingPolicy>
+            <encoder>
+                <pattern>${CONVERSATION_PATTERN}</pattern>
+            </encoder>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="FILE"/>
+        </root>
+    </springProfile>
+
+    <!-- Reduce noise from framework loggers -->
+    <logger name="org.springframework" level="WARN"/>
+    <logger name="org.apache.pdfbox" level="WARN"/>
+    <logger name="technology.tabula" level="WARN"/>
+    <logger name="com.embabel" level="INFO"/>
+    <logger name="com.fiveive" level="INFO"/>
+
+</configuration>

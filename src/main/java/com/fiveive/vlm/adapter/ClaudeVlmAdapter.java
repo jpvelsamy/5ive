@@ -52,15 +52,15 @@ public class ClaudeVlmAdapter implements VlmExtractionService {
             this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(config.getClaude().getTimeoutSeconds()))
                 .build();
-            log.info("ClaudeVlmAdapter initialized with model: {}", config.getClaude().getDefaultModel());
+            log.info("Claude VLM adapter ready — model: {}", config.getClaude().getDefaultModel());
         } else {
-            log.warn("ClaudeVlmAdapter: No API key configured. Service will be unavailable.");
+            log.warn("Claude VLM adapter has no API key — service will be unavailable");
         }
 
         // Initialize executor for batch processing
         int batchSize = config.getBatch().getBatchSize();
         this.executorService = Executors.newFixedThreadPool(Math.max(1, batchSize));
-        log.info("Batch processing configured with size: {}", batchSize);
+        log.info("Batch processing ready — parallel size: {}", batchSize);
     }
 
     @Override
@@ -163,7 +163,7 @@ public class ClaudeVlmAdapter implements VlmExtractionService {
 
     @Override
     public <T> VlmBatchExtractionResponse<T> extractBatch(VlmBatchExtractionRequest request, Class<T> responseType) {
-        log.info("Starting batch extraction for {} images from {}",
+        log.info("Processing {} page images from {}",
             request.images().size(), request.sourceDocument());
 
         List<VlmExtractionResponse<T>> responses = new ArrayList<>();
@@ -225,7 +225,7 @@ public class ClaudeVlmAdapter implements VlmExtractionService {
             responses, request.sourceDocument()
         );
 
-        log.info("Batch extraction complete: {}/{} successful, total tokens: in={}, out={}",
+        log.info("All pages processed — {}/{} successful, tokens used: in={}, out={}",
             batchResponse.successCount(), batchResponse.totalProcessed(),
             batchResponse.totalInputTokens(), batchResponse.totalOutputTokens());
 
@@ -235,6 +235,22 @@ public class ClaudeVlmAdapter implements VlmExtractionService {
     @Override
     public boolean isAvailable() {
         return httpClient != null && apiKey != null && !apiKey.isBlank();
+    }
+
+    /**
+     * Update the API key at runtime. Reinitializes the HTTP client if the key is valid.
+     * This allows providing an API key via shell command without restarting the application.
+     */
+    public void updateApiKey(String newApiKey) {
+        if (newApiKey == null || newApiKey.isBlank()) {
+            log.warn("Attempted to update API key with null/blank value — ignoring");
+            return;
+        }
+        this.apiKey = newApiKey;
+        this.httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(config.getClaude().getTimeoutSeconds()))
+            .build();
+        log.info("API key updated at runtime — Claude VLM adapter is now available");
     }
 
     @Override

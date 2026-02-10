@@ -25,7 +25,7 @@ class DocumentProcessorAgentIntegrationTest {
     private static final Logger log = LoggerFactory.getLogger(DocumentProcessorAgentIntegrationTest.class);
 
     private static final String TEST_PDF_PATH =
-        "/home/jpvel/Workspace/tabula-java/src/test/resources/technology/tabula/Al Mazaya - 2024 .pdf";
+        "/home/jpvel/agent-test/Al_Mazaya_2024_10pages.pdf";
 
     @Autowired
     private DocumentProcessorAgent agent;

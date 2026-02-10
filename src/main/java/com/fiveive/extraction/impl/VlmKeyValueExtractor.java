@@ -85,7 +85,7 @@ public class VlmKeyValueExtractor implements KeyValueExtractor {
             List<PageContent> pages,
             Map<Integer, Integer> tableCountByPage) {
 
-        log.info("VLM extracting key-value pairs from {} pages in {}", pages.size(), pdfPath);
+        log.info("Sending {} page images to Claude for visual extraction from {}", pages.size(), pdfPath);
 
         if (!vlmService.isAvailable()) {
             log.error("VLM service not available");
@@ -125,7 +125,7 @@ public class VlmKeyValueExtractor implements KeyValueExtractor {
             VlmBatchExtractionResponse<ExtractedKeyValuePairs> batchResponse =
                 vlmService.extractBatch(batchRequest, ExtractedKeyValuePairs.class);
 
-            log.info("VLM batch extraction complete: {}/{} successful",
+            log.info("Batch complete — {}/{} pages extracted successfully",
                 batchResponse.successCount(), batchResponse.totalProcessed());
 
             // Convert to list, maintaining page order
@@ -158,7 +158,7 @@ public class VlmKeyValueExtractor implements KeyValueExtractor {
             List<PageContent> pages,
             Map<Integer, Integer> tableCountByPage) {
 
-        log.info("VLM extracting key-value pairs from {} pages", pages.size());
+        log.info("Extracting key-value pairs from {} pages via VLM", pages.size());
 
         // For VLM extraction, we need the PDF path
         // This method is called from the legacy interface - try to infer or fall back

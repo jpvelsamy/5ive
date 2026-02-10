@@ -3,6 +3,10 @@ package com.fiveive.shell;
 import com.fiveive.agent.v2.DocumentProcessorAgentV2;
 import com.fiveive.domain.DocumentGraph;
 import com.fiveive.domain.DocumentGraph.PageExtraction;
+import com.fiveive.logging.ConversationLogger;
+import com.fiveive.vlm.adapter.ClaudeVlmAdapter;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.shell.standard.ShellComponent;
 import org.springframework.shell.standard.ShellMethod;
 import org.springframework.shell.standard.ShellOption;
@@ -17,25 +21,38 @@ import java.io.IOException;
 @ShellComponent
 public class DocumentProcessorCommandsV2 {
 
-    private final DocumentProcessorAgentV2 agent;
+    private static final Logger log = LoggerFactory.getLogger(DocumentProcessorCommandsV2.class);
 
-    public DocumentProcessorCommandsV2(DocumentProcessorAgentV2 agent) {
+    private final DocumentProcessorAgentV2 agent;
+    private final ClaudeVlmAdapter vlmAdapter;
+
+    public DocumentProcessorCommandsV2(DocumentProcessorAgentV2 agent, ClaudeVlmAdapter vlmAdapter) {
         this.agent = agent;
+        this.vlmAdapter = vlmAdapter;
     }
 
     @ShellMethod(value = "Process a PDF document using V2 SOLID agent", key = "process-v2")
     public String processDocument(
-            @ShellOption(help = "Path to the PDF file") String pdfPath,
-            @ShellOption(help = "Output JSON file path", defaultValue = "") String outputPath) {
+            @ShellOption(value = {"--path", "-p"}, help = "Path to the PDF file") String pdfPath,
+            @ShellOption(value = {"--output", "-o"}, help = "Output JSON file path", defaultValue = "") String outputPath,
+            @ShellOption(value = {"--api-key", "-k"},
+                help = "Anthropic API key (overrides env var for this invocation)",
+                defaultValue = ShellOption.NULL) String apiKey) {
+
+        // Apply runtime API key override before anything else (persists for session)
+        if (apiKey != null && !apiKey.isBlank()) {
+            log.info("Using provided API key for this invocation");
+            vlmAdapter.updateApiKey(apiKey);
+        }
 
         File pdfFile = new File(pdfPath);
         if (!pdfFile.exists()) {
             return "Error: PDF file not found: " + pdfPath;
         }
 
+        String sessionId = ConversationLogger.startSession(pdfPath);
         try {
-            System.out.println("Processing document with V2 agent: " + pdfPath);
-            System.out.println("This may take a while for large documents...\n");
+            log.info("Starting document processing pipeline for: {}", pdfPath);
 
             // Process the document
             DocumentGraph result = agent.processDocument(pdfPath);
@@ -86,7 +103,10 @@ public class DocumentProcessorCommandsV2 {
             return output.toString();
 
         } catch (Exception e) {
+            log.error("Pipeline failed: {}", e.getMessage(), e);
             return "Error processing document: " + e.getMessage();
+        } finally {
+            ConversationLogger.endSession();
         }
     }
 

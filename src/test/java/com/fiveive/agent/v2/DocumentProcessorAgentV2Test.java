@@ -28,7 +28,7 @@ class DocumentProcessorAgentV2Test {
     private static final Logger log = LoggerFactory.getLogger(DocumentProcessorAgentV2Test.class);
 
     private static final String TEST_PDF_PATH =
-        "/home/jpvel/Workspace/tabula-java/src/test/resources/technology/tabula/Al Mazaya - 2024 .pdf";
+        "/home/jpvel/agent-test/Al_Mazaya_2024_10pages.pdf";
 
     private TabulaDocumentLoader documentLoader;
     private TabulaTableExtractor tableExtractor;
@@ -57,7 +57,7 @@ class DocumentProcessorAgentV2Test {
 
         assertNotNull(pages);
         assertFalse(pages.isEmpty());
-        assertEquals(61, pages.size(), "Al Mazaya PDF should have 61 pages");
+        assertEquals(10, pages.size(), "Al Mazaya PDF should have 10 pages");
 
         log.info("DocumentLoader: Loaded {} pages", pages.size());
     }
@@ -175,7 +175,7 @@ class DocumentProcessorAgentV2Test {
         // Verify result
         assertNotNull(result);
         assertEquals(TEST_PDF_PATH, result.documentPath());
-        assertEquals(61, result.totalPages());
+        assertEquals(10, result.totalPages());
         assertNotNull(result.pages());
         assertFalse(result.pages().isEmpty());
         assertNotNull(result.jsonRepresentation());
@@ -211,7 +211,7 @@ class DocumentProcessorAgentV2Test {
         // Action 1
         DocumentProcessorAgentV2.LoadedDocument loaded = agent.loadDocument(request);
         assertNotNull(loaded);
-        assertEquals(61, loaded.totalPages());
+        assertEquals(10, loaded.totalPages());
 
         // Action 2
         DocumentProcessorAgentV2.ExtractedTablesResult tables = agent.extractTables(loaded);
@@ -225,7 +225,7 @@ class DocumentProcessorAgentV2Test {
         // Action 4
         DocumentProcessorAgentV2.ClassifiedPagesResult classifications = agent.classifyPages(loaded, tables);
         assertNotNull(classifications);
-        assertEquals(61, classifications.classifications().size());
+        assertEquals(10, classifications.classifications().size());
 
         // Action 5 (Consolidation - optional)
         DocumentProcessorAgentV2.ConsolidatedKeyValuesResult consolidated = agent.consolidateKeyValues(loaded, keyValues);

@@ -55,8 +55,8 @@ public class KeyConsolidationService {
             String documentPath,
             List<ExtractedKeyValuePairs> extractions) {
 
-        log.info("Starting consolidation for {} with {} page extractions",
-            documentPath, extractions.size());
+        log.info("Consolidating key-value pairs from {} page extractions for {}",
+            extractions.size(), documentPath);
 
         Instant startTime = Instant.now();
 
@@ -117,7 +117,7 @@ public class KeyConsolidationService {
 
         ConsolidationStats stats = statsBuilder.build();
 
-        log.info("Consolidation complete: {} total keys, {} unanimous, {} consolidated, {} conflicting",
+        log.info("Consolidated {} keys: {} unanimous, {} auto-resolved, {} need review",
             stats.totalKeys(), stats.unanimousKeys(),
             stats.consolidatedKeys(), stats.conflictingKeys());
 

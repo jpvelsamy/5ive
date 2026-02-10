@@ -32,7 +32,7 @@ public class TabulaDocumentLoader implements DocumentLoader {
 
     @Override
     public List<PageContent> loadDocument(String pdfPath) {
-        log.info("Loading document: {}", pdfPath);
+        log.info("Opening PDF: {}", pdfPath);
         List<PageContent> pages = new ArrayList<>();
         File pdfFile = new File(pdfPath);
 
@@ -45,7 +45,7 @@ public class TabulaDocumentLoader implements DocumentLoader {
                 pages.add(extractPageContent(page));
             }
 
-            log.info("Loaded {} pages from document", pages.size());
+            log.info("Done! Found {} pages ready to process", pages.size());
             return pages;
 
         } catch (IOException e) {

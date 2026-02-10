@@ -337,14 +337,62 @@ vlm.batch.batch-size=1
 
 ---
 
-### Prompt 14: [Add next prompt here]
-**Date:**
-**Outcome:**
+### Prompt 14: Build, Test, and Run Process-V2 Pipeline
+**Date:** 2026-02-08
+**Status:** Completed
+**Outcome:** Successful build, all tests passing, full process-v2 pipeline run with VLM extraction, and updated dashboard
 
-> [Prompt text]
+> Please complete a successful build and after that run all the unit tests. And after that run Process v2 command on top of /home/jpvel/agent-test/Al_Mazaya_2024_10pages.pdf and create the output.json and associated html dashboard like you did last time.
+
+**Build Results:**
+- `mvn clean compile`: BUILD SUCCESS (63 source files)
+- `mvn test`: 38 tests run, 0 failures, 0 errors (13 skipped - integration tests needing API key)
+
+**Pipeline Results (process-v2):**
+- VLM Extraction: 10/10 pages successful (18,890 input + 8,914 output tokens)
+- LLM Classification: COVER (1), TABLE_HEAVY (3), TEXT_HEAVY (6)
+- Consolidation: 82 keys total, 80 unanimous, 2 conflicting
+- Page 8 yielded richest extraction: 65 KV pairs + 4 paragraph summaries
+- LLM Key Normalizer hit 429 rate limits, fell back to rule-based normalization
+
+**Issues Encountered & Fixed:**
+- `ANTHROPIC_API_KEY` not in shell environment (was only in `.env` file), needed `source .env && export`
+- First run failed: VLM service unavailable + Spring AI 401 auth errors
+- Second run successful after proper env var sourcing
 
 **Files Changed:**
--
+- `/home/jpvel/agent-test/output.json` - Updated with fresh extraction (82 global KV pairs)
+- `/home/jpvel/agent-test/dashboard.html` - Updated dashboard with new data, added features:
+  - Search/filter bar for KV pairs (All/Balances/Transactions/Metadata)
+  - Paragraph summaries section
+  - Key transactions table and property portfolio table
+  - Consolidation stats in header
+  - Run metadata (tokens, date, success rate)
+
+---
+
+### Prompt 15: Conversational Logging Infrastructure Refactor
+**Date:** 2026-02-08
+**Status:** Completed
+**Outcome:** Created ConversationLogger utility with MDC-based session/step tracking, logback-spring.xml with conversational pattern [sessionId|step|component], and updated all 10 pipeline components with human-like log messages. Build passes (64 sources), all 38 tests pass.
+
+> I want this conversation function to be embedded inside the logging infrastructure that 5ive as a project has. What I would like to do is to ensure that the entire session's log should first of reflect - Number one human like conversation that we have here should be reflected in the log that agents all log when they talk to the server and Number two I want the sequence of logs to have a sort of a sequence number tied to each of the step added to the agent name be all made available part of the log. Please refactor the current implementation to reflect this change.
+
+**Files Created:**
+- `src/main/java/com/fiveive/logging/ConversationLogger.java` — MDC-based session/step utility
+- `src/main/resources/logback-spring.xml` — Custom conversational log pattern
+
+**Files Changed:**
+- `src/main/java/com/fiveive/shell/DocumentProcessorCommandsV2.java` — Session lifecycle, Logger
+- `src/main/java/com/fiveive/agent/v2/DocumentProcessorAgentV2.java` — Step lifecycle wrapping 6 actions
+- `src/main/java/com/fiveive/extraction/impl/TabulaDocumentLoader.java` — Conversational log messages
+- `src/main/java/com/fiveive/extraction/impl/TabulaTableExtractor.java` — Conversational log messages
+- `src/main/java/com/fiveive/extraction/impl/VlmKeyValueExtractor.java` — Conversational log messages
+- `src/main/java/com/fiveive/classification/impl/LlmEnhancedPageClassifier.java` — Conversational log messages
+- `src/main/java/com/fiveive/curation/service/KeyConsolidationService.java` — Conversational log messages
+- `src/main/java/com/fiveive/graph/impl/DocumentGraphBuilder.java` — Conversational log messages
+- `src/main/java/com/fiveive/graph/impl/QualityValidationFeedbackLoop.java` — Conversational log messages
+- `src/main/java/com/fiveive/vlm/adapter/ClaudeVlmAdapter.java` — Conversational log messages
 
 ---
 
@@ -378,5 +426,6 @@ vlm.batch.batch-size=1
 | Shell Command Test | 11 | process-v2 executed successfully |
 | Consolidation Design | 12 | Key Consolidation Agent architecture |
 | Organize Docs | 13 | Moved .md files to docs/ folder |
+| Build + Pipeline Run | 14 | Full build, tests, process-v2, dashboard |
 | | | |
 

@@ -47,7 +47,7 @@ public class TabulaTableExtractor implements TableExtractor {
             throw new RuntimeException("Failed to extract tables from: " + pdfPath, e);
         }
 
-        log.info("Extracted {} tables from document", allTables.size());
+        log.info("Found {} tables across the document", allTables.size());
         return allTables;
     }
 

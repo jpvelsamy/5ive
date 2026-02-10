@@ -13,6 +13,7 @@ import com.fiveive.extraction.KeyValueExtractor;
 import com.fiveive.extraction.TableExtractor;
 import com.fiveive.graph.FeedbackLoop;
 import com.fiveive.graph.GraphBuilder;
+import com.fiveive.logging.ConversationLogger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.lang.Nullable;
@@ -131,7 +132,7 @@ public class DocumentProcessorAgentV2 {
      */
     @Action
     public LoadedDocument loadDocument(DocumentRequest request) {
-        log.info("Action: Loading document {}", request.pdfPath());
+        log.info("Hey team, loading document: {}", request.pdfPath());
 
         List<PageContent> pages = documentLoader.loadDocument(request.pdfPath());
 
@@ -148,14 +149,14 @@ public class DocumentProcessorAgentV2 {
      */
     @Action
     public ExtractedTablesResult extractTables(LoadedDocument document) {
-        log.info("Action: Extracting tables from {} pages", document.totalPages());
+        log.info("My turn — extracting tables from {} pages", document.totalPages());
 
         List<ExtractedTable> allTables = tableExtractor.extractAllTables(document.pdfPath());
 
         Map<Integer, List<ExtractedTable>> tablesByPage = allTables.stream()
             .collect(Collectors.groupingBy(ExtractedTable::pageNumber));
 
-        log.info("Extracted {} tables total", allTables.size());
+        log.info("Found {} tables across the document", allTables.size());
 
         return new ExtractedTablesResult(
             document.pdfPath(),
@@ -174,7 +175,7 @@ public class DocumentProcessorAgentV2 {
             LoadedDocument document,
             ExtractedTablesResult tablesResult) {
 
-        log.info("Action: Extracting key-value pairs using VLM");
+        log.info("Handing off to VLM for visual key-value extraction");
 
         // Calculate table count by page for context
         Map<Integer, Integer> tableCountByPage = new HashMap<>();
@@ -214,7 +215,7 @@ public class DocumentProcessorAgentV2 {
             LoadedDocument document,
             ExtractedTablesResult tablesResult) {
 
-        log.info("Action: Classifying pages");
+        log.info("Now classifying each page by content type");
 
         // Calculate table count by page
         Map<Integer, Integer> tableCountByPage = new HashMap<>();
@@ -239,11 +240,11 @@ public class DocumentProcessorAgentV2 {
             ExtractedKeyValuesResult keyValuesResult) {
 
         if (keyConsolidationService == null) {
-            log.info("Action: Key consolidation skipped (service not available)");
+            log.info("Key consolidation skipped — service not available");
             return new ConsolidatedKeyValuesResult(null, keyValuesResult.globalMetadata());
         }
 
-        log.info("Action: Consolidating key-value pairs across {} pages", document.totalPages());
+        log.info("Consolidating key-value pairs across {} pages", document.totalPages());
 
         ConsolidatedDocument consolidated = keyConsolidationService.consolidate(
             document.pdfPath(),
@@ -278,7 +279,7 @@ public class DocumentProcessorAgentV2 {
             ClassifiedPagesResult classificationsResult,
             ConsolidatedKeyValuesResult consolidatedResult) {
 
-        log.info("Action: Building document graph with feedback loop");
+        log.info("Final step — building the document graph with quality validation");
 
         // Use consolidated metadata if available, otherwise fall back to extracted metadata
         Map<String, String> finalMetadata = consolidatedResult != null
@@ -321,15 +322,34 @@ public class DocumentProcessorAgentV2 {
      */
     public DocumentGraph processDocument(String pdfPath) {
         DocumentRequest request = new DocumentRequest(pdfPath);
+        final int totalSteps = 6;
 
-        // Execute action chain
+        // Execute action chain with step tracking
+        ConversationLogger.startStep(1, totalSteps, "DocumentLoader");
         LoadedDocument loaded = loadDocument(request);
-        ExtractedTablesResult tables = extractTables(loaded);
-        ExtractedKeyValuesResult keyValues = extractKeyValues(loaded, tables);
-        ClassifiedPagesResult classifications = classifyPages(loaded, tables);
-        ConsolidatedKeyValuesResult consolidated = consolidateKeyValues(loaded, keyValues);
+        ConversationLogger.endStep();
 
-        return buildDocumentGraph(loaded, tables, keyValues, classifications, consolidated);
+        ConversationLogger.startStep(2, totalSteps, "TableExtractor");
+        ExtractedTablesResult tables = extractTables(loaded);
+        ConversationLogger.endStep();
+
+        ConversationLogger.startStep(3, totalSteps, "VLM-Extractor");
+        ExtractedKeyValuesResult keyValues = extractKeyValues(loaded, tables);
+        ConversationLogger.endStep();
+
+        ConversationLogger.startStep(4, totalSteps, "Classifier");
+        ClassifiedPagesResult classifications = classifyPages(loaded, tables);
+        ConversationLogger.endStep();
+
+        ConversationLogger.startStep(5, totalSteps, "Consolidator");
+        ConsolidatedKeyValuesResult consolidated = consolidateKeyValues(loaded, keyValues);
+        ConversationLogger.endStep();
+
+        ConversationLogger.startStep(6, totalSteps, "GraphBuilder");
+        DocumentGraph result = buildDocumentGraph(loaded, tables, keyValues, classifications, consolidated);
+        ConversationLogger.endStep();
+
+        return result;
     }
 
     /**
@@ -341,11 +361,23 @@ public class DocumentProcessorAgentV2 {
      */
     public ConsolidatedDocument processAndConsolidate(String pdfPath) {
         DocumentRequest request = new DocumentRequest(pdfPath);
+        final int totalSteps = 4;
 
+        ConversationLogger.startStep(1, totalSteps, "DocumentLoader");
         LoadedDocument loaded = loadDocument(request);
+        ConversationLogger.endStep();
+
+        ConversationLogger.startStep(2, totalSteps, "TableExtractor");
         ExtractedTablesResult tables = extractTables(loaded);
+        ConversationLogger.endStep();
+
+        ConversationLogger.startStep(3, totalSteps, "VLM-Extractor");
         ExtractedKeyValuesResult keyValues = extractKeyValues(loaded, tables);
+        ConversationLogger.endStep();
+
+        ConversationLogger.startStep(4, totalSteps, "Consolidator");
         ConsolidatedKeyValuesResult consolidated = consolidateKeyValues(loaded, keyValues);
+        ConversationLogger.endStep();
 
         return consolidated.consolidatedDocument();
     }

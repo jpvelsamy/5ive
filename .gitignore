@@ -10,6 +10,7 @@
 .classpath
 .project
 .settings/
+docs/.obsidian/
 
 # Build
 target/

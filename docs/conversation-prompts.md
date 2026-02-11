@@ -588,6 +588,38 @@ DocumentProcessorOrchestrator (meta-agent/coordinator)
 
 ## Session 2: [Date]
 
+### Prompt 22: Domain Model Design — Source of Truth & System of Record
+**Date:** 2026-02-10
+**Status:** Complete
+**Outcome:** Defined two domain objects: Source of Truth (Document → Pages → Sections → KVPs + Tables) and System of Record (FinancialStatement → domain-centric sections with multi-valued fields). Iterative design through 3 rounds refining multi-valued patterns, year as composition object, and provenance tracking.
+
+> Lets visit extraction expectations first. First of all I need a proper pojo class that represents the complete outcome. Let me state the outcome into two domain objects — One to represent the source of truth that represents: Source document has one to many composition relationship with Pages. Every Page has one to many composition relationship with Sections. Sections have zero to many composition relationship with Key value pairs and sections also have zero to many composition relationship with Tables. Every page also has page number and other associated metadata. And second to represent the system of record. The system of record is very domain centric in nature. In our case we have a financial statement — the financial statement has one to many composition relationship with keys and every key has one to many composition relationship with many values that is aggregated across many pages. One of the values could possibly be voted as the most desirable value which is the most comprehensive value. And financial statement can have multiple tables aggregated across multiple pages. Having given this level of visibility, lets iteratively define the system of record domain object with full clarity first and document it before we go about improving the implementation.
+
+**Key Design Decisions:**
+- All fields multi-valued: `DomainField` wraps `List<FieldObservation>` — no primitive strings for extracted data
+- `FieldObservation`: value + page + section + synonym + confidence + preferred flag
+- `ReportingPeriod` as first-class composition object with natural key (year string)
+- `FinancialSection` with domain-typed names ("Changes in Equity", "Lease Liabilities")
+- `FinancialSchedule` with semantic types (MOVEMENT, AGING, RECONCILIATION, COMPARISON, BALANCE)
+- `EntityIdentity` fields (company name, jurisdiction, currency) also use `DomainField` — not primitives
+
+**Files Changed:**
+- `docs/system-of-record-design.md` (new — formal design document, 15 sections)
+
+---
+
+### Prompt 23: Domain-Driven Design for System of Record
+**Date:** 2026-02-10
+**Status:** Complete
+**Outcome:** Refined the System of Record to use domain-centric naming throughout. Replaced systemic names (ConsolidatedKey, ConsolidatedTable) with domain names (FinancialSection, FinancialSchedule). Applied DDD bounded contexts. Written up as formal design doc.
+
+> Lets explore the domain context of the financial statement. What would be domain context here? Consolidated key and consolidated table are still systemic in nature. For example average lease term, balance share premium are domain centric keys and as you have awesomely mentioned the domain names for tables as "Balance Sheet", "Cash Flow", "Changes in Equity". Such closeness and alignment should be attempted to define system of record with everything that we have agreed so far. Lets make an attempt at further articulating the domain driven design.
+
+**Files Changed:**
+- `docs/system-of-record-design.md` (new — 15-section DDD design with Java record sketches and Al-Mazaya example)
+
+---
+
 ### Prompt N: [Title]
 **Date:**
 **Outcome:**
@@ -624,4 +656,6 @@ DocumentProcessorOrchestrator (meta-agent/coordinator)
 | Phase 1 Implementation | 19 | v3 multi-agent pipeline: 25 new files, 73 tests pass, v2 untouched |
 | process-v3 Command | 20 | Shell command for V3 pipeline, verified end-to-end with live API |
 | Session Log File | 21 | Dynamic per-session log file saved alongside JSON output |
+| Domain Model Design | 22 | Two domain objects: Source of Truth + System of Record |
+| DDD System of Record | 23 | Domain-centric naming, formal design doc with Java records |
 
